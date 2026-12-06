@@ -55,6 +55,8 @@ td input,td select{margin:0;min-width:80px}
 .note{color:var(--mut);font-size:12px}
 @media(max-width:800px){.wrap{flex-direction:column}nav{width:100%;flex-direction:row;overflow-x:auto}nav button{white-space:nowrap}main{width:100%}header{flex-wrap:wrap}}
 tr.late>td{background:#fee2e2;color:#b91c1c}tr.late .note{color:#b91c1c}
+.pagehead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}.pagehead h1{margin:0}
+#searchSlot{flex:1;min-width:220px;max-width:420px}#searchSlot #search{margin:0;width:100%;background:#fff;border-radius:999px;padding:9px 16px}
 /* ---------- orders page ---------- */
 .ord{padding:0;overflow:hidden}
 .ord-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
@@ -355,7 +357,7 @@ function pkgTable(noActions=false){
 }
 const daysSince=d=>{const a=new Date(String(d||'').slice(0,10)+'T00:00:00'),b=new Date(today()+'T00:00:00');return isNaN(a)?0:Math.round((b-a)/864e5)};
 const isLate=o=>o.status==='تم الشراء'&&daysSince(o.date)>7;
-function orderRowFn(o){const t=totals(o);return`<tr class="orow${isLate(o)?' late':''}"${isLate(o)?' title="مرّت أكثر من 7 أيام على الشراء ولم يُشحن بعد"':''}><td class="c-chk"><input type="checkbox" data-chk="${o.id}" ${checked.has(o.id)?'checked':''} aria-label="تحديد" style="width:auto;margin:0"></td><td class="c-code"><b dir="ltr">${code(o)}</b>${o.shipOnly?'<span class="tag">شحن فقط</span>':''}${pkgOf(o)?'<span class="tag pk">📦 '+esc(pkgOf(o).name)+'</span>':''}</td><td class="c-cust"><b>${esc(o.name)}</b><span dir="ltr">${esc(o.phone)}</span></td><td>${esc(o.gov)}</td><td class="c-n">${o.items.length}</td><td class="c-tot">${money(t.total)}</td><td class="c-date" dir="ltr">${esc(o.date)}</td><td><select class="stsel" data-st="${esc(o.status)}" data-status="${o.id}">${opts(STATUS,o.status)}</select></td><td class="c-act"><button class="ib" data-edit="${o.id}" ${lock(o)} title="تعديل الطلب" aria-label="تعديل الطلب">✏️</button><button class="ib" data-print="${o.id}" ${lock(o)} title="ملصق الطلب" aria-label="ملصق الطلب">🏷️</button><button class="ib" data-view="${o.id}" title="تفاصيل المنتجات" aria-label="تفاصيل المنتجات">👁</button><button class="ib del" data-del="${o.id}" ${lock(o)} title="حذف الطلب" aria-label="حذف الطلب">🗑</button></td></tr>`}
+function orderRowFn(o){const t=totals(o);return`<tr class="orow${isLate(o)?' late':''}"${isLate(o)?' title="مرّت أكثر من 7 أيام على الشراء ولم يُشحن بعد"':''}><td class="c-chk"><input type="checkbox" data-chk="${o.id}" ${checked.has(o.id)?'checked':''} aria-label="تحديد" style="width:auto;margin:0"></td><td class="c-code"><b dir="ltr">${code(o)}</b>${o.shipOnly?'<span class="tag">شحن فقط</span>':''}${pkgOf(o)?'<span class="tag pk">📦 '+esc(pkgOf(o).name)+'</span>':''}</td><td class="c-cust"><b>${esc(o.name)}</b></td><td>${esc(o.gov)}</td><td class="c-n">${o.items.length}</td><td class="c-tot">${money(t.total)}</td><td class="c-date" dir="ltr">${esc(o.date)}</td><td><select class="stsel" data-st="${esc(o.status)}" data-status="${o.id}">${opts(STATUS,o.status)}</select></td><td class="c-act"><button class="ib" data-edit="${o.id}" ${lock(o)} title="تعديل الطلب" aria-label="تعديل الطلب">✏️</button><button class="ib" data-print="${o.id}" ${lock(o)} title="ملصق الطلب" aria-label="ملصق الطلب">🏷️</button><button class="ib" data-view="${o.id}" title="تفاصيل المنتجات" aria-label="تفاصيل المنتجات">👁</button><button class="ib del" data-del="${o.id}" ${lock(o)} title="حذف الطلب" aria-label="حذف الطلب">🗑</button></td></tr>`}
 
 const orderCode=id=>id-1000>=1&&id-1000<=9999?String(id-1000).padStart(4,'0'):String(id);
 const orderKey=t=>{t=String(t||'').trim().toUpperCase();let m=t.match(/^FR-\d{4}-(\d{1,12})$/);if(m)return Number(m[1]);if(/^\d{1,9}$/.test(t))return Number(t)+1000;return null};
@@ -414,6 +416,8 @@ function homePage(){
 function render(){
   if(role==='staff'&&!MODES[page])page='scan';
   renderNav();
+  const sr0=$('#search'),hd0=document.querySelector('header'),hadFocus=document.activeElement===sr0,selPos=sr0.selectionStart;
+  if(sr0.parentElement!==hd0)hd0.insertBefore(sr0,$('#hello'));   // يرجع للأعلى قبل إعادة رسم الصفحة
   if(role==='admin'){const sr=$('#search'),hl=$('#hello'),home=page==='home';
     if(home){sr.value='';const d=new Date(),hr=d.getHours(),g=hr<5?'مساء الخير 🌙':hr<12?'صباح الخير ☀️':hr<17?'نهارك سعيد 🌤️':'مساء الخير 🌙';
       hl.innerHTML='<b>'+g+'</b><span>'+d.toLocaleDateString('ar-IQ',{weekday:'long',day:'numeric',month:'long',year:'numeric',numberingSystem:'latn'})+' · نتمنى لك يوماً مليئاً بالطلبات</span>'}
@@ -425,7 +429,7 @@ function render(){
   if(rcvMode()){m.innerHTML=rcvPage();const sb3=$('#scanBox');if(sb3)sb3.focus();return}
   if(pkgMode()){m.innerHTML=pkgScanPage();const sb2=$('#scanBox')||$('#startPkg');if(sb2)sb2.focus();return}
   if(MODES[page]){m.innerHTML=scanPage();refreshScan();$('#scanBox').focus();return}
-  let h=`<h1>${PAGES[page]}${page==='orders'&&statusFilter?' - '+statusFilter:''}</h1>`;
+  let h=page==='orders'?`<div class="pagehead"><h1>${PAGES[page]}${statusFilter?' - '+statusFilter:''}</h1><div id="searchSlot"></div></div>`:`<h1>${PAGES[page]}</h1>`;
   if(page==='home')h+=homePage();
   if(page==='accounts')h+=`<div class="card sums">${sum('عدد الطلبات',live.length)}${sum('الإجمالي',money(add('total')),'main')}${sum('المدفوع',money(add('paid')))}${sum('المتبقي',money(add('rest')),'red')}${page==='accounts'?sum('مقدار الشحن الاجمالي',money(add('ship')))+sum('التكلفة علي',money(live.reduce((s,o)=>s+costOf(o),0)))+sum('مقدار الربح',money(add('total')-add('ship')-live.reduce((s,o)=>s+costOf(o),0)),'main'):''}</div>${page==='accounts'&&!costReady()?'<p class="note red">أدخل «أسعاري أنا» في الإعدادات حتى تُحسب التكلفة والربح.</p>':''}${page==='accounts'&&live.some(o=>noTry(o))?'<p class="note">تنبيه: بعض المنتجات بلا سعر بالليرة التركية، لذلك لا تدخل في التكلفة.</p>':''}`;
   if(page==='orders'){
@@ -463,6 +467,8 @@ function render(){
   if(page==='settings')h+=`<div class="card"><h2>أسعار الزبون</h2><div class="grid"><label>أجور الشحن الافتراضية لكل قطعة (د.ع)<input data-set="fee" inputmode="numeric" value="${db.fee}"></label><label>سعر الزبون: الدولار بالليرة التركية (1$ = كم ليرة)<input data-set="usdTry" inputmode="decimal" value="${db.usdTry||''}" placeholder="0"></label><label>سعر الزبون: الدولار بالدينار العراقي (1$ = كم دينار)<input data-set="usdIqd" inputmode="decimal" value="${db.usdIqd||''}" placeholder="0"></label></div></div>
   <div class="card"><h2>أسعاري أنا (التكلفة)</h2><p class="note">تُستخدم لحساب كم يكلفني الطلب فقط، ولا تظهر للزبون.</p><div class="grid"><label>تكلفة الشحن علي لكل طلب (د.ع)<input data-set="costShip" inputmode="numeric" value="${db.costShip||''}" placeholder="0"></label><label>سعري أنا: الدولار بالليرة التركية (1$ = كم ليرة)<input data-set="costTry" inputmode="decimal" value="${db.costTry||''}" placeholder="0"></label><label>سعري أنا: الدولار بالدينار العراقي (1$ = كم دينار)<input data-set="costIqd" inputmode="decimal" value="${db.costIqd||''}" placeholder="0"></label></div></div><div class="card"><h2>النسخ الاحتياطي</h2><div class="actions"><button class="btn" data-act="export">تنزيل نسخة احتياطية</button><button class="btn" data-act="import">استيراد نسخة (من الملف القديم أو من نسخة احتياطية)</button></div><p class="note">البيانات محفوظة على الإنترنت وتظهر لكل الموظفين. الاستيراد يضيف الطلبات ولا يمسح شيئاً، والطلبات الموجودة بنفس الرقم لا تتغير.</p></div>`;
   m.innerHTML=h;
+  if(page==='orders'){const sl=$('#searchSlot');if(sl){sl.appendChild(sr0);sr0.style.display='';if(hadFocus){sr0.focus();try{sr0.setSelectionRange(selPos,selPos)}catch(e){}}}}
+  else if(hadFocus){sr0.focus()}
 }
 function requestsPage(){
   const rows=requests.filter(r=>r.status==='pending').map(r=>`<tr><td>${esc(String(r.created_at).slice(0,10))}<br><span class="note">R-${r.id}</span></td><td>${esc(r.name)}<br><bdi class="note">${esc(r.phone)}</bdi></td><td>${esc(r.gov)}<br><span class="note">${esc(r.address)}</span></td><td style="text-align:right">${(r.items||[]).map(i=>`<div>${esc(i.name||'منتج')} | ${esc(i.color||'—')} | ${esc(i.size||'—')} | × ${Math.max(1,num(i.qty))} ${safeUrl(i.url)?`<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">فتح الرابط</a>`:''}</div>`).join('')}${r.notes?`<div class="note">ملاحظات: ${esc(r.notes)}</div>`:''}</td><td style="white-space:nowrap"><button class="btn small fill" data-reqconv="${r.id}">تحويل إلى طلب</button> <button class="btn small gray" data-reqrej="${r.id}">رفض</button></td></tr>`);
