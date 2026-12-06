@@ -624,7 +624,7 @@ function printLabels(o){
   const lines=o.items.filter(i=>!i.cancelled).map((i,n)=>{
     const q=qty(i),unit=num(i.iqd)+num(i.ship)+oldShare;
     // الكمية أكثر من 1: السعر المعروض = سعر الكل، وتحته سعر القطعة الواحدة
-    return`<div class="itm"><div class="row"><span class="line">${n+1}) ${esc(i.name||'منتج')} | ${esc(i.color||'—')} | ${esc(i.size||'—')} | العدد: ${q}</span>${o.shipOnly?'':`<span class="price">${money(unit*q)}</span>`}</div>${!o.shipOnly&&q>1?`<div class="line" style="font-weight:400;padding-inline-start:3mm">سعر القطعة الواحدة: ${money(unit)}</div>`:''}</div>`});
+    return`<div class="itm"><div class="row"><span class="line">${n+1}) <b>العدد: ${q}</b> | ${esc(i.name||'منتج')} | ${esc(i.color||'—')} | ${esc(i.size||'—')}</span>${o.shipOnly?'':`<span class="price">${money(unit*q)}</span>`}</div>${!o.shipOnly&&q>1?`<div class="line" style="font-weight:400;padding-inline-start:3mm">الكمية: ${q} × سعر القطعة الواحدة: ${money(unit)}</div>`:''}</div>`});
   // تاريخ الشحن = يوم تحويل الطلب إلى «في الطريق» (وإن لم يُسجَّل: تاريخ إغلاق شحنته، ثم تاريخ اليوم)
   const pk=db.shipments.find(x=>inPkg(o,x.id)),sentDate=(o.sdates&&o.sdates['في الطريق'])||(pk&&pk.closedDate)||today();
   const head=first=>`${first?`<div class="code">${barcode(code(o))}</div>`:''}<div class="top"><span dir="ltr">FAWRAN IRAQ</span><span dir="ltr">${code(o)}</span></div><div><b>${esc(o.name)}</b></div>${first?`<div dir="ltr" style="text-align:right">${esc(o.phone)}</div><div>${esc(o.gov)} - ${esc(o.address)}</div>`:''}`;
