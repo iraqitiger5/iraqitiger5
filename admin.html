@@ -72,6 +72,10 @@ td input,td select{margin:0;min-width:80px}
 @media(max-width:800px){.wrap{flex-direction:column}nav{width:100%;flex-direction:row;overflow-x:auto}nav button{white-space:nowrap}main{width:100%}header{flex-wrap:wrap}}
 tr.late>td{background:#fee2e2;color:#b91c1c}tr.late .note{color:#b91c1c}
 .pagehead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}.pagehead h1{margin:0}
+
+.audbar{display:flex;gap:8px;flex-wrap:wrap}.audbar input{flex:1 1 100%}.audbar select{width:auto;flex:1 1 160px}
+.audchip{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:12px;background:#eef;color:#334}
+.audchip.green{background:#dcfce7;color:#166534}.audchip.orange{background:#ffedd5;color:#9a3412}.audchip.red{background:#fee2e2;color:#991b1b}
 #searchSlot{flex:1;min-width:220px;max-width:420px}#searchSlot #search{margin:0;width:100%;background:#fff;border-radius:999px;padding:9px 16px}
 /* ---------- orders page ---------- */
 .ord{padding:0;overflow:hidden}
@@ -172,7 +176,7 @@ body:not(.in) .wrap,body:not(.in) #search,body:not(.in) .who{display:none}
 const CFG=window.FAWRAN_CONFIG||{};
 const STATUS=['تم الشراء','في الطريق','وصل العراق','تم التسليم','ملغي'];
 const GOV=['بغداد','البصرة','نينوى','أربيل','كركوك','السليمانية','دهوك','النجف','كربلاء','بابل','الأنبار','ديالى','صلاح الدين','واسط','القادسية','ميسان','ذي قار','المثنى','حلبجة'];
-const PAGES={home:'الرئيسية',requests:'طلبات الزبائن',orders:'الطلبات',add:'+ إضافة طلب',customers:'الزبائن',accounts:'الحسابات',scan:'استلام في تركيا',receive:'استلام في العراق',settings:'الإعدادات'};
+const PAGES={home:'الرئيسية',requests:'طلبات الزبائن',orders:'الطلبات',add:'+ إضافة طلب',customers:'الزبائن',accounts:'الحسابات',audit:'سجل المدراء',scan:'استلام في تركيا',receive:'استلام في العراق',settings:'الإعدادات'};
 const DEFAULTS={fee:10000,usdTry:0,usdIqd:0,costTry:0,costIqd:0,costShip:0};
 let db={orders:[],customers:[],shipments:[],nextPkg:1,...DEFAULTS};
 let requests=[],role=null,sb=null;
@@ -414,7 +418,7 @@ async function deleteOrder(o){
 
 const locked=o=>o.status!==STATUS[0];
 const lock=o=>locked(o)?'disabled title="مقفل: الطلب لم يعد في حالة تم الشراء"':'';
-function go(p){page=p;if(p==='add'&&!draft)draft=blank();render()}
+function go(p){page=p;if(p==='add'&&!draft)draft=blank();if(p==='audit')loadAudit(true);render()}
 function renderNav(){
   document.title=(pendingCount()?'('+pendingCount()+') ':'')+'Fawran Iraq - لوحة الإدارة';
   const count=st=>db.orders.filter(o=>o.status===st).length;
@@ -433,6 +437,42 @@ function homePage(){
   h+=`<div class="card"><h2>آخر الطلبات</h2>${rec.length?table(['رقم الطلب','الزبون','الحالة','الإجمالي'],rec.map(o=>`<tr><td><b>${esc(code(o))}</b></td><td>${esc(o.name)}</td><td>${esc(o.status)}</td><td>${money(totals(o).total)}</td></tr>`)):'<p class="note">لا توجد طلبات بعد.</p>'}</div>`;
   return h;
 }
+// ---------------- سجل المدراء (من فعل ماذا) ----------------
+const audit={q:'',ent:'',act:'',rows:[],more:false,loading:false,err:'',timer:null,seq:0};
+const AUD_ACT={add:['إضافة','green'],edit:['تعديل','orange'],delete:['حذف','red']},AUD_ENT={order:'طلب',customer:'زبون',settings:'إعدادات / شحنات'};
+async function loadAudit(reset){
+  if(role!=='admin'||!sb)return;
+  const my=++audit.seq,from=reset?0:audit.rows.length;
+  audit.loading=true;audit.err='';if(reset){audit.rows=[];audit.more=false}paintAudit();
+  let qy=sb.from('audit_log').select('id,at,admin_email,action,entity,ref,name,detail').order('at',{ascending:false}).order('id',{ascending:false}).range(from,from+99);
+  if(audit.ent)qy=qy.eq('entity',audit.ent);
+  if(audit.act)qy=qy.eq('action',audit.act);
+  const t=audit.q.replace(/[,()%*\\]/g,' ').trim();
+  if(t)qy=qy.or(['ref','name','admin_email','detail'].map(c=>c+'.ilike.%'+t+'%').join(','));
+  const {data,error}=await qy;
+  if(my!==audit.seq)return;           // بحث أحدث بدأ
+  audit.loading=false;
+  if(error)audit.err=/audit_log/.test(error.message||'')?'سجل المدراء غير مفعّل بعد. شغّل ملف supabase_update_v5_audit.sql مرة واحدة في Supabase.':errText(error);
+  else{audit.rows=audit.rows.concat(data);audit.more=data.length===100}
+  if(page==='audit')paintAudit();
+}
+const audTime=v=>{try{return new Date(v).toLocaleString('en-GB',{timeZone:'Asia/Baghdad',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})}catch(e){return v}};
+function auditResHtml(){
+  if(audit.err)return`<p class="red"><b>${esc(audit.err)}</b></p>`;
+  const rows=audit.rows.map(r=>{const a=AUD_ACT[r.action]||[r.action,''];
+    return`<tr><td dir="ltr" style="text-align:right;white-space:nowrap">${esc(audTime(r.at))}</td><td dir="ltr" style="text-align:right"><b>${esc(r.admin_email)}</b></td><td><span class="audchip ${a[1]}">${a[0]}</span></td><td>${esc(AUD_ENT[r.entity]||r.entity)}</td><td>${r.entity==='order'?`<b>${esc(r.ref||'')}</b>`:(r.entity==='customer'?`<span dir="ltr">${esc(r.ref||'')}</span>`:'')}</td><td>${esc(r.name||'')}</td><td style="min-width:260px">${esc(r.detail||'')}</td></tr>`});
+  return table(['الوقت','المدير','العملية','النوع','رقم الطلب','الزبون','التفاصيل'],audit.loading&&!rows.length?[`<tr><td colspan="7" class="note">جارٍ التحميل...</td></tr>`]:rows)
+    +(audit.more?`<div class="actions" style="justify-content:center;margin-top:10px"><button class="btn" data-act="auditMore" ${audit.loading?'disabled':''}>عرض المزيد</button></div>`:'')
+    +(!audit.loading&&audit.rows.length?`<p class="note" style="margin:8px 0 0">${audit.rows.length} سجل${audit.more?' (يوجد المزيد)':''}</p>`:'');
+}
+function paintAudit(){const el=$('#auditRes');if(el)el.innerHTML=auditResHtml()}
+function auditPage(){
+  return`<h1>${PAGES.audit}</h1><div class="card"><div class="audbar"><input data-aq placeholder="ابحث برقم الطلب أو اسم الزبون أو بريد المدير أو التفاصيل..." value="${esc(audit.q)}" autocomplete="off">
+  <select data-af="ent"><option value="">كل الأنواع</option>${Object.entries(AUD_ENT).map(([k,v])=>`<option value="${k}" ${audit.ent===k?'selected':''}>${v}</option>`).join('')}</select>
+  <select data-af="act"><option value="">كل العمليات</option>${Object.entries(AUD_ACT).map(([k,v])=>`<option value="${k}" ${audit.act===k?'selected':''}>${v[0]}</option>`).join('')}</select></div>
+  <p class="note" style="margin:8px 0 0">يُسجَّل تلقائياً من قاعدة البيانات: من أضاف أو عدّل أو حذف أي طلب أو زبون، ولا يمكن تعديل السجل أو حذفه من الموقع.</p></div>
+  <div class="card" id="auditRes">${auditResHtml()}</div>`;
+}
 function render(){
   if(role==='staff'&&!MODES[page])page='scan';
   renderNav();
@@ -441,9 +481,10 @@ function render(){
   if(role==='admin'){const sr=$('#search'),hl=$('#hello'),home=page==='home';
     if(home){sr.value='';const d=new Date(),hr=d.getHours(),g=hr<5?'مساء الخير 🌙':hr<12?'صباح الخير ☀️':hr<17?'نهارك سعيد 🌤️':'مساء الخير 🌙';
       hl.innerHTML='<b>'+g+'</b><span>'+d.toLocaleDateString('ar-IQ',{weekday:'long',day:'numeric',month:'long',year:'numeric',numberingSystem:'latn'})+' · نتمنى لك يوماً مليئاً بالطلبات</span>'}
-    sr.style.display=home?'none':'';hl.style.display=home?'':'none'}
+    sr.style.display=(home||page==='audit')?'none':'';hl.style.display=home?'':'none'}
   const m=$('#main'),list=db.orders.filter(o=>matches(o)&&(page!=='orders'||!statusFilter||o.status===statusFilter)).slice().reverse(),live=list.filter(o=>o.status!=='ملغي');
   const all=live.map(totals),add=k=>all.reduce((s,t)=>s+t[k],0);
+  if(page==='audit'){m.innerHTML=auditPage();return}
   if(page==='add'){m.innerHTML=form();refresh();return}
   if(page==='requests'){m.innerHTML=requestsPage();return}
   if(rcvMode()){m.innerHTML=rcvPage();const sb3=$('#scanBox');if(sb3)sb3.focus();return}
@@ -867,11 +908,13 @@ document.addEventListener('click',e=>{
   else if(d.act==='save')saveOrder(false);
   else if(d.act==='saveSend')saveOrder(true);
   else if(d.act==='cancel'){draft=null;go('orders')}
+  else if(d.act==='auditMore')loadAudit(false);
   else if(d.act==='export')exportBackup();
   else if(d.act==='import')$('#jsonFile').click();
 });
 function edit(e){
   const el=e.target,d=el.dataset;
+  if(d.aq!==undefined){audit.q=el.value;clearTimeout(audit.timer);audit.timer=setTimeout(()=>loadAudit(true),350);return}
   if(el.id==='search'){if(page==='add'&&el.value)page='orders';render()}
   else if(d.cf!==undefined){if(custForm)custForm[d.cf]=el.value}
   else if(d.f){draft[d.f]=el.value;refresh();if(d.f==='name')suggest()}
@@ -888,6 +931,7 @@ document.addEventListener('input',edit);
 document.addEventListener('keydown',e=>{if(e.target.id==='scanBox'&&e.key==='Enter'){e.preventDefault();addScan()}});
 document.addEventListener('change',e=>{
   const t=e.target;
+  if(t.dataset.af){audit[t.dataset.af]=t.value;loadAudit(true);return}
   if(t.dataset.chk){const id=Number(t.dataset.chk);t.checked?checked.add(id):checked.delete(id);return render()}
   if(t.dataset.chkall!==undefined){document.querySelectorAll('[data-chk]').forEach(c=>{const id=Number(c.dataset.chk);t.checked?checked.add(id):checked.delete(id)});return render()}
   const d=e.target.dataset;
