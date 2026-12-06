@@ -1,0 +1,31 @@
+{
+ "name": "فوراً العراق - الإدارة",
+ "short_name": "Fawran Admin",
+ "start_url": "./admin.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#c94e11",
+ "theme_color": "#c94e11",
+ "lang": "ar",
+ "dir": "rtl",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
