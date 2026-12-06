@@ -214,7 +214,7 @@ function calcCost(o){
   const goods=o.shipOnly?0:o.items.reduce((s,i)=>i.cancelled?s:s+(num(i.try)/num(db.costTry))*num(db.costIqd)*Math.max(1,num(i.qty)),0);
   return Math.round(goods+num(db.costShip));
 }
-const costOf=o=>typeof o.cost==='number'?o.cost:(costReady()?calcCost(o):0);
+const costOf=o=>roundIqd(typeof o.cost==='number'?o.cost:(costReady()?calcCost(o):0));  // نفس قاعدة تقريب سعر الزبون
 const noTry=o=>o.items.filter(i=>!num(i.try)).length;
 // ---- persistence (Supabase) ----
 const errText=e=>{const m=String(e?.message||e||'');
@@ -627,8 +627,8 @@ function printLabels(o){
     return`<div class="itm"><div class="row"><span class="line">${n+1}) <b>العدد: ${q}</b> | ${esc(i.name||'منتج')} | ${esc(i.color||'—')} | ${esc(i.size||'—')}</span>${o.shipOnly?'':`<span class="price">${money(unit*q)}</span>`}</div>${!o.shipOnly&&q>1?`<div class="line" style="font-weight:400;padding-inline-start:3mm">سعر القطعة الواحدة: ${money(unit)}</div>`:''}</div>`});
   // تاريخ الشحن = يوم تحويل الطلب إلى «في الطريق» (وإن لم يُسجَّل: تاريخ إغلاق شحنته، ثم تاريخ اليوم)
   const pk=db.shipments.find(x=>inPkg(o,x.id)),sentDate=(o.sdates&&o.sdates['في الطريق'])||(pk&&pk.closedDate)||today();
-  const head=first=>`${first?`<div class="code">${barcode(code(o))}</div>`:''}<div class="top"><span dir="ltr">FAWRAN IRAQ</span><span dir="ltr">${code(o)}</span></div><div><b>${esc(o.name)}</b></div>${first?`<div dir="ltr" style="text-align:right">${esc(o.phone)}</div><div>${esc(o.gov)} - ${esc(o.address)}</div>`:''}`;
-  const foot=(last,n=0,N=1)=>`<div class="meta"><span>تاريخ الشحن: <bdi dir="ltr">${esc(sentDate)}</bdi></span><span>${N>1?`ملصق ${n+1}/${N} · `:''}${last?`الإجمالي: ${money(totals(o).total)}`:'يتبع…'}</span></div>`;
+  const head=first=>`${first?`<div class="code">${barcode(code(o))}</div>`:''}${first?`<div class="top"><span dir="ltr">FAWRAN IRAQ</span><span dir="ltr">${code(o)}</span></div>`:''}<div><b>${esc(o.name)}</b></div>${first?`<div dir="ltr" style="text-align:right">${esc(o.phone)}</div><div>${esc(o.gov)} - ${esc(o.address)}</div>`:''}`;
+  const foot=(last,n=0,N=1)=>`<div class="meta"><span>${n===0?`تاريخ الشحن: <bdi dir="ltr">${esc(sentDate)}</bdi>`:''}</span><span>${N>1?`ملصق ${n+1}/${N} · `:''}${last?`الإجمالي: ${money(totals(o).total)}`:'يتبع…'}</span></div>`;
   const box=$('#labels');
   // نقيس في الصفحة: ندخل المنتجات في الورقة الأولى (مع الباركود) حتى تمتلئ، والباقي في ورقة ثانية بلا باركود
   box.style.cssText='display:block;position:absolute;left:-9999px;top:0;visibility:hidden';
