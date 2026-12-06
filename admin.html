@@ -318,9 +318,9 @@ const inPkg=(o,id)=>o.pkg!=null&&o.pkg!==''&&Number(o.pkg)===Number(id);
 const pkgOf=o=>db.shipments.find(x=>inPkg(o,x.id));
 function pkgStats(list){const live=list.filter(o=>o.status!=='ملغي');const total=live.reduce((s,o)=>s+totals(o).total,0),cost=live.reduce((s,o)=>s+costOf(o),0),ship=live.reduce((s,o)=>s+totals(o).ship,0);return{n:list.length,total,ship,cost,profit:total-ship-cost}}
 const activePkg=()=>db.shipments.find(x=>x.closed===false);
-function pkgTable(){
-  const rowsP=db.shipments.slice().reverse().map(x=>{const st=pkgStats(db.orders.filter(o=>inPkg(o,x.id)));return`<tr><td><b>${esc(x.name)}</b> ${x.closed===false?'<span class="badge" style="color:var(--o)">مفتوحة</span>':x.rcvOpen?'<span class="badge" style="color:var(--o)">استلام العراق جارٍ</span>':x.received?'<span class="badge">وصلت العراق</span>':'<span class="badge">في الطريق</span>'}</td><td dir="ltr" style="text-align:right">${esc(x.date)}</td><td>${st.n}</td><td>${money(st.total)}</td><td>${money(st.cost)}</td><td>${money(st.profit)}</td><td style="white-space:nowrap"><button class="btn small" data-pkgren="${x.id}">إعادة تسمية</button> <button class="btn small gray" data-pkgdel="${x.id}">حذف</button></td></tr>`});
-  return`<div class="card"><h2>📦 الشحنات</h2>${table(['الشحنة','التاريخ','عدد الطلبات','الإجمالي','التكلفة علي','الربح','إجراءات'],rowsP)}</div>`;
+function pkgTable(noActions=false){
+  const rowsP=db.shipments.slice().reverse().map(x=>{const st=pkgStats(db.orders.filter(o=>inPkg(o,x.id)));return`<tr><td><b>${esc(x.name)}</b> ${x.closed===false?'<span class="badge" style="color:var(--o)">مفتوحة</span>':x.rcvOpen?'<span class="badge" style="color:var(--o)">استلام العراق جارٍ</span>':x.received?'<span class="badge">وصلت العراق</span>':'<span class="badge">في الطريق</span>'}</td><td dir="ltr" style="text-align:right">${esc(x.date)}</td><td>${st.n}</td><td>${money(st.total)}</td><td>${money(st.cost)}</td><td>${money(st.profit)}</td>${noActions?'':`<td style="white-space:nowrap"><button class="btn small" data-pkgren="${x.id}">إعادة تسمية</button> <button class="btn small gray" data-pkgdel="${x.id}">حذف</button></td>`}</tr>`});
+  return`<div class="card"><h2>📦 الشحنات</h2>${table(['الشحنة','التاريخ','عدد الطلبات','الإجمالي','التكلفة علي','الربح',...(noActions?[]:['إجراءات'])],rowsP)}</div>`;
 }
 const daysSince=d=>{const a=new Date(String(d||'').slice(0,10)+'T00:00:00'),b=new Date(today()+'T00:00:00');return isNaN(a)?0:Math.round((b-a)/864e5)};
 const isLate=o=>o.status==='تم الشراء'&&daysSince(o.date)>7;
@@ -525,7 +525,7 @@ function rcvPage(){
     const open=db.shipments.filter(x=>x.closed!==false&&onWay(x).length);
     return`<h1>${PAGES.receive}</h1>
     <div class="card"><h2>استلام شحنة في العراق</h2><p class="note">افتح شحنة وصلت من تركيا، ثم امسح باركود كل طلب فيها. عند إغلاق الاستلام تتحول حالة الطلبات الممسوحة إلى «وصل العراق».</p>${msg}</div>
-    <div class="card"><h2>📦 شحنات في الطريق</h2>${open.length?table(['الشحنة','تاريخ الإغلاق','طلبات في الطريق','إجراءات'],open.slice().reverse().map(x=>`<tr><td><b>${esc(x.name)}</b></td><td dir="ltr" style="text-align:right">${esc(x.closedDate||x.date)}</td><td>${onWay(x).length}</td><td><button class="btn small fill" data-openrcv="${x.id}">فتح الاستلام</button></td></tr>`)):'<p class="note">لا توجد شحنات في الطريق. أغلق شحنة من «استلام في تركيا» أولاً.</p>'}</div>${rep}${pkgTable()}`;
+    <div class="card"><h2>📦 شحنات في الطريق</h2>${open.length?table(['الشحنة','تاريخ الإغلاق','طلبات في الطريق','إجراءات'],open.slice().reverse().map(x=>`<tr><td><b>${esc(x.name)}</b></td><td dir="ltr" style="text-align:right">${esc(x.closedDate||x.date)}</td><td>${onWay(x).length}</td><td><button class="btn small fill" data-openrcv="${x.id}">فتح الاستلام</button></td></tr>`)):'<p class="note">لا توجد شحنات في الطريق. أغلق شحنة من «استلام في تركيا» أولاً.</p>'}</div>${rep}${pkgTable(true)}`;
   }
   const ids=ar.rcvIds||[],got=ids.map(find).filter(Boolean);
   const tb=(list,btn)=>table(['رقم الطلب','الزبون','الإجمالي الكلي'+(btn?'':''),...(btn?['إجراءات']:[])],byPerson(list).map(g=>`<tr><td dir="ltr">${g.map(o=>esc(code(o))).join('<br>')}</td><td>${esc(g[0].name)}</td><td>${money(grandSum(g))}</td>${btn?`<td>${g.map(o=>`<button class="btn small gray" data-unscan="${o.id}">إزالة${g.length>1?' <bdi>'+esc(code(o))+'</bdi>':''}</button>`).join(' ')}</td>`:''}</tr>`));

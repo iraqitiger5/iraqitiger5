@@ -70,7 +70,7 @@ h2{margin:0 0 4px;font-size:20px;font-weight:700}
 
 /* ---------- shop tiles ---------- */
 .sec-h{display:flex;align-items:baseline;justify-content:space-between;margin:4px 2px 12px}
-.sites{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sites{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .sites a{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:16px 6px 13px;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;text-align:center;transition:border-color .15s,transform .15s,box-shadow .15s}
 .sites a:hover{border-color:var(--o);box-shadow:0 6px 18px rgba(242,106,15,.16);transform:translateY(-2px)}
 .sites a .ext{position:absolute;top:9px;left:9px;color:#b4bccb}
@@ -80,7 +80,8 @@ h2{margin:0 0 4px;font-size:20px;font-weight:700}
 .sites .lg b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--c);color:#fff;font-size:23px;font-family:Arial,sans-serif;margin:0}
 .sites .lg.ok b{display:none}
 .sites small{display:block;color:var(--mut);font-weight:400;font-size:11.5px;direction:ltr;margin-top:-4px}
-@media(min-width:560px){.sites{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:559px){.sites a{padding:11px 3px 9px;font-size:11.5px;border-radius:13px;gap:5px;line-height:1.25}.sites .lg{width:46px;height:46px;border-radius:13px}.sites .lg img{width:34px;height:34px}.sites small{display:none}.sites a .ext{display:none}}
+@media(min-width:560px){.sites{gap:10px}}
 
 /* ---------- login ---------- */
 label{display:block;font-weight:600;font-size:14px;margin-top:14px}
@@ -164,6 +165,26 @@ input:focus{outline:none;border-color:var(--o);box-shadow:0 0 0 4px rgba(242,106
 
 footer{text-align:center;color:var(--mut);font-size:12.5px;padding:22px 18px 30px}
 @media(max-width:380px){.lh .code{font-size:26px}.timeline{gap:3px}}
+
+/* ---------- professional refinement ---------- */
+.chips{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.chips li{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(255,255,255,.06);color:#dbe4f2;font-size:12.5px;font-weight:500}
+.chips li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--o)}
+.sec-h{align-items:flex-end;margin:6px 2px 14px}
+.sec-h h2{margin:0;font-size:20px;line-height:1.3}
+.sec-h .sub{margin:3px 0 0;color:var(--mut);font-size:13.5px}
+.sec-h .count{flex:none;font-size:12.5px;font-weight:600;color:var(--o2);background:var(--ol);padding:4px 11px;border-radius:999px}
+.sites{gap:10px}
+.sites a{border-radius:14px;padding:18px 6px 14px;box-shadow:0 1px 2px rgba(15,27,45,.04)}
+.sites a:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,27,45,.10);border-color:#d3dae6}
+.sites a .ext{color:#c3cad8;transition:color .15s,transform .15s}
+.sites a:hover .ext{color:var(--o);transform:translate(-2px,-2px)}
+.sites .lg{width:58px;height:58px;border-radius:15px;border:1px solid var(--line);background:#fafbfd}
+.sites .lg b{background:color-mix(in srgb,var(--c) 10%,#fff);color:var(--c);font-weight:700;font-size:22px}
+.sites small{display:none}
+footer{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 18px 34px;color:var(--mut);font-size:12.5px;text-align:center}
+footer .fbrand{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px;letter-spacing:.4px}
+@media(max-width:559px){.chips li:nth-child(3){display:none}.chips li{font-size:12px;padding:5px 11px}.sec-h{flex-wrap:nowrap;gap:10px;align-items:flex-start}.sec-h>div{flex:1;min-width:0}.sec-h .count{margin-top:2px}.sec-h h2{font-size:18px}.sites{gap:8px}.sites .lg{width:46px;height:46px;border-radius:13px}.sites .lg b{font-size:19px}}
 </style>
 </head>
 <body>
@@ -174,6 +195,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:22px 18px 30p
   </div>
   <h1>اطلب من تركيا، ونوصلها لك</h1>
   <p>الصق رابط المنتج، ونرسل لك السعر ونتابع شحنتك حتى باب بيتك.</p>
+  <ul class="chips"><li>أسعار بالدينار العراقي</li><li>تتبّع كل مرحلة من طلبك</li><li>من تركيا إلى باب بيتك</li></ul>
 
   <div class="route" aria-hidden="true">
     <svg viewBox="0 0 680 168" id="routeSvg">
@@ -202,7 +224,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:22px 18px 30p
 
   <!-- ===== shop ===== -->
   <section id="paneOrder">
-    <div class="sec-h"><h2>تسوق من المواقع التركية</h2></div>
+    <div class="sec-h"><div><h2>تسوق من المواقع التركية</h2><p class="sub">اختر المتجر، وانسخ رابط المنتج الذي أعجبك، وأرسله لنا.</p></div><span class="count" id="siteCount"></span></div>
     <div class="sites" id="sites"></div>
   </section>
 
@@ -222,7 +244,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:22px 18px 30p
     <div id="result"></div>
   </section>
 </main>
-<footer>فوراً العراق © <span id="yr"></span></footer>
+<footer><div class="fbrand"><svg width="22" height="25" viewBox="0 0 42 48" aria-hidden="true"><path d="M12 14V10a9 9 0 0 1 18 0v4" fill="none" stroke="#f26a0f" stroke-width="3.5"/><rect x="2" y="13" width="38" height="33" rx="5" fill="#f26a0f"/><path d="M11 33l8-3 8-10 4 1-5 10 7 2-1 3-8-1-5 6-3-1 2-6-8-1z" fill="#fff"/></svg><b dir="ltr">FAWRAN IRAQ</b></div><span>تسوق وشحن من تركيا إلى العراق · © <span id="yr"></span></span></footer>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -258,10 +280,17 @@ function tab(name){
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
 
 // ---------- Turkish shopping sites ----------
-const SITES=[['Trendyol','trendyol.com','https://www.trendyol.com/ar','#f27a1a'],['Zara','zara.com','https://www.zara.com/tr','#111827'],['H&M','hm.com','https://www2.hm.com/tr_tr','#e50010'],['LC Waikiki','lcw.com','https://www.lcw.com','#1d4ed8'],['DeFacto','defacto.com.tr','https://www.defacto.com.tr','#0f766e'],['Koton','koton.com','https://www.koton.com','#7c3aed'],['Hepsiburada','hepsiburada.com','https://www.hepsiburada.com','#ea580c'],['Mavi','mavi.com','https://www.mavi.com','#0369a1'],['FLO','flo.com.tr','https://www.flo.com.tr','#15803d'],['Gratis','gratis.com','https://www.gratis.com','#db2777'],['Mango','mango.com','https://shop.mango.com/tr','#374151'],['Bershka','bershka.com','https://www.bershka.com/tr','#0e7490'],['Pull&Bear','pullandbear.com','https://www.pullandbear.com/tr','#b45309']];
+// المتاجر بالترتيب: 4 في كل صف. [الاسم, الدومين (للشعار), الرابط, لون الحرف الاحتياطي]
+const SITES=[
+['Trendyol','trendyol.com','https://www.trendyol.com/ar','#f27a1a'],['Zara','zara.com','https://www.zara.com/tr','#111827'],['Mango','mango.com','https://shop.mango.com/tr','#374151'],['Gratis','gratis.com','https://www.gratis.com','#db2777'],
+['Bershka','bershka.com','https://www.bershka.com/tr','#0e7490'],['Pull&Bear','pullandbear.com','https://www.pullandbear.com/tr','#b45309'],['Trendyolmilla','trendyol-milla.com','https://www.trendyol.com/trendyolmilla','#be185d'],['H&M','hm.com','https://www2.hm.com/tr_tr','#e50010'],
+['Stradivarius','stradivarius.com','https://www.stradivarius.com/tr','#0f766e'],['Massimo Dutti','massimodutti.com','https://www.massimodutti.com/tr','#44403c'],['Polo','uspoloassn.com.tr','https://www.uspoloassn.com.tr','#1e3a8a'],['Watsons','watsons.com.tr','https://www.watsons.com.tr','#0891b2'],
+['Colin\'s','colins.com.tr','https://www.colins.com.tr','#1d4ed8'],['DeFacto','defacto.com.tr','https://www.defacto.com.tr','#0f766e'],['Skechers','skechers.com.tr','https://www.skechers.com.tr','#2563eb'],['Karaca','karaca.com','https://www.karaca.com','#7c2d12'],
+['Hepsiburada','hepsiburada.com','https://www.hepsiburada.com','#ea580c'],['Sephora','sephora.com.tr','https://www.sephora.com.tr','#111827'],['ADL','adl.com.tr','https://www.adl.com.tr','#6d28d9'],['Avva','avva.com.tr','https://www.avva.com.tr','#15803d']];
 $('#sites').innerHTML=SITES.map(([n,d,u,c])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><svg class="ext" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span class="lg" style="--c:${c}"><img src="https://www.google.com/s2/favicons?domain=${esc(d)}&sz=128" alt="" width="46" height="46" loading="lazy"><b aria-hidden="true">${esc(n[0])}</b></span>${esc(n)}<small>${esc(d)}</small></a>`).join('');
 
 $('#yr').textContent=new Date().getFullYear();
+$('#siteCount').textContent=SITES.length+' متجر';
 
 // ---------- customer login: name + phone -> all his orders ----------
 $('#trackForm').addEventListener('submit',async e=>{
