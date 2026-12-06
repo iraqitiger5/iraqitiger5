@@ -319,7 +319,7 @@ const pkgOf=o=>db.shipments.find(x=>inPkg(o,x.id));
 function pkgStats(list){const live=list.filter(o=>o.status!=='ملغي');const total=live.reduce((s,o)=>s+totals(o).total,0),cost=live.reduce((s,o)=>s+costOf(o),0),ship=live.reduce((s,o)=>s+totals(o).ship,0);return{n:list.length,total,ship,cost,profit:total-ship-cost}}
 const activePkg=()=>db.shipments.find(x=>x.closed===false);
 function pkgTable(){
-  const rowsP=db.shipments.slice().reverse().map(x=>{const st=pkgStats(db.orders.filter(o=>inPkg(o,x.id)));return`<tr><td><b>${esc(x.name)}</b> ${x.closed===false?'<span class="badge" style="color:var(--o)">مفتوحة</span>':'<span class="badge">مغلقة</span>'}</td><td dir="ltr" style="text-align:right">${esc(x.date)}</td><td>${st.n}</td><td>${money(st.total)}</td><td>${money(st.cost)}</td><td>${money(st.profit)}</td><td style="white-space:nowrap"><button class="btn small" data-pkgren="${x.id}">إعادة تسمية</button> <button class="btn small gray" data-pkgdel="${x.id}">حذف</button></td></tr>`});
+  const rowsP=db.shipments.slice().reverse().map(x=>{const st=pkgStats(db.orders.filter(o=>inPkg(o,x.id)));return`<tr><td><b>${esc(x.name)}</b> ${x.closed===false?'<span class="badge" style="color:var(--o)">مفتوحة</span>':x.rcvOpen?'<span class="badge" style="color:var(--o)">استلام العراق جارٍ</span>':x.received?'<span class="badge">وصلت العراق</span>':'<span class="badge">في الطريق</span>'}</td><td dir="ltr" style="text-align:right">${esc(x.date)}</td><td>${st.n}</td><td>${money(st.total)}</td><td>${money(st.cost)}</td><td>${money(st.profit)}</td><td style="white-space:nowrap"><button class="btn small" data-pkgren="${x.id}">إعادة تسمية</button> <button class="btn small gray" data-pkgdel="${x.id}">حذف</button></td></tr>`});
   return`<div class="card"><h2>📦 الشحنات</h2>${table(['الشحنة','التاريخ','عدد الطلبات','الإجمالي','التكلفة علي','الربح','إجراءات'],rowsP)}</div>`;
 }
 const daysSince=d=>{const a=new Date(String(d||'').slice(0,10)+'T00:00:00'),b=new Date(today()+'T00:00:00');return isNaN(a)?0:Math.round((b-a)/864e5)};
@@ -329,6 +329,9 @@ function orderRowFn(o){const t=totals(o);return`<tr${isLate(o)?' class="late" ti
 const orderCode=id=>id-1000>=1&&id-1000<=9999?String(id-1000).padStart(4,'0'):String(id);
 const orderKey=t=>{t=String(t||'').trim().toUpperCase();let m=t.match(/^FR-\d{4}-(\d{1,12})$/);if(m)return Number(m[1]);if(/^\d{1,9}$/.test(t))return Number(t)+1000;return null};
 const pkgMode=()=>role==='admin'&&page==='scan';
+const rcvMode=()=>role==='admin'&&page==='receive';
+const activeRcv=()=>db.shipments.find(x=>x.rcvOpen);
+const onWay=x=>db.orders.filter(o=>inPkg(o,x.id)&&o.status==='في الطريق');
 let viewId=null;
 async function showItems(o){
   if(!o)return;viewId=o.id;
@@ -388,6 +391,7 @@ function render(){
   const all=live.map(totals),add=k=>all.reduce((s,t)=>s+t[k],0);
   if(page==='add'){m.innerHTML=form();refresh();return}
   if(page==='requests'){m.innerHTML=requestsPage();return}
+  if(rcvMode()){m.innerHTML=rcvPage();const sb3=$('#scanBox');if(sb3)sb3.focus();return}
   if(pkgMode()){m.innerHTML=pkgScanPage();const sb2=$('#scanBox')||$('#startPkg');if(sb2)sb2.focus();return}
   if(MODES[page]){m.innerHTML=scanPage();refreshScan();$('#scanBox').focus();return}
   let h=`<h1>${PAGES[page]}${page==='orders'&&statusFilter?' - '+statusFilter:''}</h1>`;
@@ -461,12 +465,12 @@ function refreshScan(){
 function pkgScanPage(){
   const M=MODES.scan,ap=activePkg();
   if(!ap)return`<h1>${PAGES.scan}</h1>
-    <div class="card"><h2>شحنة جديدة</h2><p class="note">اضغط لبدء شحنة جديدة، وسيُعطى لها اسم تلقائي. ثم امسح باركود كل طلب لإضافته إليها.</p>
+    <div class="card"><h2>شحنة جديدة</h2><p class="note">اضغط لبدء شحنة جديدة، وسيُعطى لها اسم تلقائي. ثم امسح باركود كل طلب لإضافته إليها.</p><p class="note">عند <b>إغلاق الشحنة</b> تتحول حالة كل طلباتها إلى «في الطريق» ويراها الزبون كذلك. وعند وصولها افتحها من «استلام في العراق» وامسح باركود طلباتها.</p>
     <div class="actions"><button class="btn fill" id="startPkg" data-act="addPkg">بدء شحنة جديدة (${esc(nextPkgName())})</button></div>
     <p role="status" class="${M.msg.ok?'green':'red'}"><b>${esc(M.msg.text)}</b></p></div>${M.report?'<div class="card actions"><button class="btn" data-act="reprint">إعادة حفظ آخر PDF</button></div>':''}${pkgTable()}`;
   const found=db.orders.filter(o=>inPkg(o,ap.id));
   return`<h1>${PAGES.scan}</h1>
-  <div class="card"><h2>📦 الشحنة المفتوحة: ${esc(ap.name)}</h2></div>
+  <div class="card"><h2>📦 الشحنة المفتوحة: ${esc(ap.name)}</h2><p class="note">امسح باركود كل طلب لإضافته. عند <b>إغلاق الشحنة</b> تتحول حالة كل طلباتها إلى «في الطريق» ويراها الزبون كذلك.</p></div>
   <div class="card"><label>${M.hint}<input id="scanBox" dir="ltr" autocomplete="off" placeholder="0001"></label>
   <p><button class="btn small" data-act="scanAdd">إضافة</button></p>
   <p role="status" class="${M.msg.ok?'green':'red'}"><b>${esc(M.msg.text)}</b></p></div>
@@ -496,7 +500,53 @@ function finishScanPkg(){
   M.msg={text:'تم إغلاق '+ap.name+' وتغيير حالة '+found.length+' طلب إلى: '+M.to,ok:true};
   render();printReport(M);
 }
+function rcvPage(){
+  const M=MODES.receive,ar=activeRcv();
+  const msg=`<p role="status" class="${M.msg.ok?'green':'red'}"><b>${esc(M.msg.text)}</b></p>`;
+  const rep=M.report?'<div class="card actions"><button class="btn" data-act="reprint">إعادة حفظ آخر PDF</button></div>':'';
+  if(!ar){
+    const open=db.shipments.filter(x=>x.closed!==false&&onWay(x).length);
+    return`<h1>${PAGES.receive}</h1>
+    <div class="card"><h2>استلام شحنة في العراق</h2><p class="note">افتح شحنة وصلت من تركيا، ثم امسح باركود كل طلب فيها. عند إغلاق الاستلام تتحول حالة الطلبات الممسوحة إلى «وصل العراق».</p>${msg}</div>
+    <div class="card"><h2>📦 شحنات في الطريق</h2>${open.length?table(['الشحنة','تاريخ الإغلاق','طلبات في الطريق','إجراءات'],open.slice().reverse().map(x=>`<tr><td><b>${esc(x.name)}</b></td><td dir="ltr" style="text-align:right">${esc(x.closedDate||x.date)}</td><td>${onWay(x).length}</td><td><button class="btn small fill" data-openrcv="${x.id}">فتح الاستلام</button></td></tr>`)):'<p class="note">لا توجد شحنات في الطريق. أغلق شحنة من «استلام في تركيا» أولاً.</p>'}</div>${rep}${pkgTable()}`;
+  }
+  const ids=ar.rcvIds||[],got=ids.map(find).filter(Boolean),left=onWay(ar).filter(o=>!ids.includes(o.id));
+  const tb=(list,btn)=>table(['رقم الطلب','الزبون','الإجمالي الكلي'+(btn?'':''),...(btn?['إجراءات']:[])],byPerson(list).map(g=>`<tr><td dir="ltr">${g.map(o=>esc(code(o))).join('<br>')}</td><td>${esc(g[0].name)}</td><td>${money(grandSum(g))}</td>${btn?`<td>${g.map(o=>`<button class="btn small gray" data-unscan="${o.id}">إزالة${g.length>1?' <bdi>'+esc(code(o))+'</bdi>':''}</button>`).join(' ')}</td>`:''}</tr>`));
+  return`<h1>${PAGES.receive}</h1>
+  <div class="card"><h2>📦 استلام الشحنة: ${esc(ar.name)}</h2><p class="note">امسح باركود كل طلب وصل. الطلبات التي لم تُمسح تبقى «في الطريق».</p></div>
+  <div class="card"><label>${M.hint}<input id="scanBox" dir="ltr" autocomplete="off" placeholder="0001"></label>
+  <p><button class="btn small" data-act="scanAdd">إضافة</button></p>${msg}</div>
+  <div class="card"><h2>وصلت (${got.length})</h2>${got.length?tb(got,true):'<p class="note">لم يُمسح أي طلب بعد.</p>'}</div>
+  <div class="card"><h2>لم تصل بعد (${left.length})</h2>${left.length?tb(left,false):'<p class="note green">وصلت كل طلبات الشحنة ✓</p>'}</div>
+  <div class="card actions"><button class="btn fill" data-act="scanDone" ${got.length?'':'disabled'}>إغلاق الاستلام (تم)</button><button class="btn gray" data-act="cancelRcv">إلغاء</button>${M.report?'<button class="btn" data-act="reprint">إعادة حفظ آخر PDF</button>':''}</div>`;
+}
+function addScanRcv(){
+  const M=MODES.receive,box=$('#scanBox'),ar=activeRcv();if(!box||!ar)return;
+  const text=box.value.trim().toUpperCase();if(!text)return;
+  const k=orderKey(text),o=db.orders.find(x=>String(x.code).toUpperCase()===text||(k&&x.id===k));
+  const fail=t=>{M.msg={text:t,ok:false}};
+  ar.rcvIds=ar.rcvIds||[];
+  if(!o)fail('لم يتم العثور على الطلب: '+text);
+  else if(ar.rcvIds.includes(o.id))fail('تم مسح هذا الطلب مسبقاً: '+code(o));
+  else if(o.status!=='في الطريق')fail('لا يمكن استلام '+code(o)+' لأن حالته: '+o.status);
+  else if(pkgOf(o)&&!inPkg(o,ar.id))fail('هذا الطلب ضمن شحنة أخرى: '+pkgOf(o).name);
+  else{ar.rcvIds.push(o.id);save();M.msg={text:'تم استلام '+code(o)+(pkgOf(o)?'':' (بدون شحنة)'),ok:true}}
+  render();
+}
+function finishRcv(){
+  const M=MODES.receive,ar=activeRcv();if(!ar)return;
+  const found=(ar.rcvIds||[]).map(find).filter(o=>o&&o.status==='في الطريق');
+  if(!found.length)return;
+  const left=onWay(ar).filter(o=>!found.includes(o)).length;
+  if(!confirm('إغلاق استلام «'+ar.name+'» وتغيير حالة '+found.length+' طلب إلى «وصل العراق»؟'+(left?'\nيبقى '+left+' طلب «في الطريق» لأنه لم يُمسح.':'')))return;
+  found.forEach(o=>setStatus(o,'وصل العراق'));
+  ar.rcvOpen=false;ar.rcvIds=[];ar.rcvDate=today();ar.received=onWay(ar).length===0;save();
+  M.report=makeReport(found,{...M,title:M.title+' - الشحنة: '+ar.name});
+  M.msg={text:'تم استلام '+found.length+' طلب من '+ar.name+(left?' - بقي '+left+' في الطريق':' - وصلت الشحنة كاملة'),ok:true};
+  render();printReport(M);
+}
 function addScan(){
+  if(rcvMode())return addScanRcv();
   if(pkgMode())return addScanPkg();
   const M=MODES[page],box=$('#scanBox'),text=box.value.trim().toUpperCase();if(!text)return;
   box.value='';
@@ -514,6 +564,7 @@ async function processScan(M,text){
   if(MODES[page]===M)refreshScan();
 }
 async function finishScan(){
+  if(rcvMode())return finishRcv();
   if(pkgMode())return finishScanPkg();
   const M=MODES[page];if(scanBusy)return;
   scanBusy=true;refreshScan();
@@ -682,7 +733,7 @@ function printReport(M){
 }
 const find=id=>db.orders.find(o=>o.id===Number(id));
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-go],[data-act],[data-edit],[data-send],[data-print],[data-rm],[data-unscan],[data-navtoggle],[data-sub],[data-pick],[data-neworder],[data-editcust],[data-setcode],[data-gen],[data-forget],[data-pic],[data-reqconv],[data-reqrej],[data-logout],[data-view],[data-del],[data-addtoggle],[data-shiponly],[data-cx],[data-pkgren],[data-pkgdel]');if(!el)return;
+  const el=e.target.closest('[data-go],[data-act],[data-edit],[data-send],[data-print],[data-rm],[data-unscan],[data-navtoggle],[data-sub],[data-pick],[data-neworder],[data-editcust],[data-setcode],[data-gen],[data-forget],[data-pic],[data-reqconv],[data-reqrej],[data-logout],[data-view],[data-del],[data-addtoggle],[data-shiponly],[data-cx],[data-pkgren],[data-pkgdel],[data-openrcv]');if(!el)return;
   const d=el.dataset;
   if(d.navtoggle!==undefined){navOpen=!navOpen;render()}
   else if(d.addtoggle!==undefined){addOpen=!addOpen;render()}
@@ -697,6 +748,9 @@ document.addEventListener('click',e=>{
   else if(d.logout!==undefined)logout();
   else if(d.reqconv)convertRequest(d.reqconv);
   else if(d.reqrej)rejectRequest(d.reqrej);
+  else if(d.unscan&&rcvMode()){const ar=activeRcv();if(ar){ar.rcvIds=(ar.rcvIds||[]).filter(id=>id!==Number(d.unscan));save()}MODES.receive.msg={text:'',ok:true};render()}
+  else if(d.openrcv){if(activeRcv())return alert('أغلق الاستلام المفتوح أولاً.');const x=db.shipments.find(y=>y.id===Number(d.openrcv));if(x){x.rcvOpen=true;x.rcvIds=[];MODES.receive.msg={text:'',ok:true};MODES.receive.report=null;save();render()}}
+  else if(d.act==='cancelRcv'){const ar=activeRcv();if(ar&&confirm('إلغاء الاستلام؟ لن تتغير حالة أي طلب.')){ar.rcvOpen=false;ar.rcvIds=[];MODES.receive.msg={text:'',ok:true};save();render()}}
   else if(d.unscan&&pkgMode()){const uo=find(d.unscan);if(uo){delete uo.pkg;save()}MODES.scan.msg={text:'',ok:true};render()}
   else if(d.unscan){const M=MODES[page];M.ids=M.ids.filter(id=>id!==Number(d.unscan));M.msg={text:'',ok:true};refreshScan()}
   else if(d.act==='scanAdd')addScan();
