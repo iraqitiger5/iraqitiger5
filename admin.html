@@ -500,6 +500,23 @@ function finishScanPkg(){
   M.msg={text:'تم إغلاق '+ap.name+' وتغيير حالة '+found.length+' طلب إلى: '+M.to,ok:true};
   render();printReport(M);
 }
+// مطابقة الشحنة: ما مُسح في تركيا (كل طلبات الشحنة) مقابل ما وصل العراق (وصل سابقاً + الممسوح الآن)
+const ARRIVED=['وصل العراق','تم التسليم'];
+function rcvCheck(ar){
+  const ids=ar.rcvIds||[],all=db.orders.filter(o=>inPkg(o,ar.id)&&o.status!=='ملغي');
+  const sum=l=>l.reduce((t,o)=>t+totals(o).total,0);
+  const inIraq=all.filter(o=>ARRIVED.includes(o.status)||ids.includes(o.id));
+  const missing=all.filter(o=>!inIraq.includes(o));
+  const extra=ids.map(find).filter(o=>o&&!inPkg(o,ar.id));
+  const iraq=inIraq.concat(extra);
+  const tT=sum(all),tI=sum(iraq);
+  return{tr:{n:all.length,total:tT},ir:{n:iraq.length,total:tI},missing,extra,ok:!missing.length&&!extra.length&&tT===tI};
+}
+const rcvCheckHtml=(c,plain)=>{
+  const row=(l,v)=>plain?`<tr><td>${l}</td><td>${v}</td></tr>`:`<tr><td>${l}</td><td><b>${v}</b></td></tr>`;
+  const list=(t,l)=>l.length?`<p class="${plain?'':'red'}"><b>${t}:</b></p>${table(['رقم الطلب','الزبون','المبلغ'],l.map(o=>`<tr><td dir="ltr"><b>${esc(code(o))}</b></td><td>${esc(o.name)}</td><td>${money(totals(o).total)}</td></tr>`))}`:'';
+  return`<table><tbody>${row('ممسوح في تركيا',c.tr.n+' طلب — '+money(c.tr.total))}${row('ممسوح في العراق',c.ir.n+' طلب — '+money(c.ir.total))}${row('الفرق',money(c.tr.total-c.ir.total))}</tbody></table>${c.ok?`<p class="${plain?'':'green'}"><b>✓ المبالغ والطلبات متطابقة</b></p>`:''}${list('مُسح في تركيا ولم يصل العراق',c.missing)}${list('مُسح في العراق وليس ضمن هذه الشحنة',c.extra)}`;
+};
 function rcvPage(){
   const M=MODES.receive,ar=activeRcv();
   const msg=`<p role="status" class="${M.msg.ok?'green':'red'}"><b>${esc(M.msg.text)}</b></p>`;
@@ -510,14 +527,14 @@ function rcvPage(){
     <div class="card"><h2>استلام شحنة في العراق</h2><p class="note">افتح شحنة وصلت من تركيا، ثم امسح باركود كل طلب فيها. عند إغلاق الاستلام تتحول حالة الطلبات الممسوحة إلى «وصل العراق».</p>${msg}</div>
     <div class="card"><h2>📦 شحنات في الطريق</h2>${open.length?table(['الشحنة','تاريخ الإغلاق','طلبات في الطريق','إجراءات'],open.slice().reverse().map(x=>`<tr><td><b>${esc(x.name)}</b></td><td dir="ltr" style="text-align:right">${esc(x.closedDate||x.date)}</td><td>${onWay(x).length}</td><td><button class="btn small fill" data-openrcv="${x.id}">فتح الاستلام</button></td></tr>`)):'<p class="note">لا توجد شحنات في الطريق. أغلق شحنة من «استلام في تركيا» أولاً.</p>'}</div>${rep}${pkgTable()}`;
   }
-  const ids=ar.rcvIds||[],got=ids.map(find).filter(Boolean),left=onWay(ar).filter(o=>!ids.includes(o.id));
+  const ids=ar.rcvIds||[],got=ids.map(find).filter(Boolean);
   const tb=(list,btn)=>table(['رقم الطلب','الزبون','الإجمالي الكلي'+(btn?'':''),...(btn?['إجراءات']:[])],byPerson(list).map(g=>`<tr><td dir="ltr">${g.map(o=>esc(code(o))).join('<br>')}</td><td>${esc(g[0].name)}</td><td>${money(grandSum(g))}</td>${btn?`<td>${g.map(o=>`<button class="btn small gray" data-unscan="${o.id}">إزالة${g.length>1?' <bdi>'+esc(code(o))+'</bdi>':''}</button>`).join(' ')}</td>`:''}</tr>`));
   return`<h1>${PAGES.receive}</h1>
   <div class="card"><h2>📦 استلام الشحنة: ${esc(ar.name)}</h2><p class="note">امسح باركود كل طلب وصل. الطلبات التي لم تُمسح تبقى «في الطريق».</p></div>
   <div class="card"><label>${M.hint}<input id="scanBox" dir="ltr" autocomplete="off" placeholder="0001"></label>
   <p><button class="btn small" data-act="scanAdd">إضافة</button></p>${msg}</div>
   <div class="card"><h2>وصلت (${got.length})</h2>${got.length?tb(got,true):'<p class="note">لم يُمسح أي طلب بعد.</p>'}</div>
-  <div class="card"><h2>لم تصل بعد (${left.length})</h2>${left.length?tb(left,false):'<p class="note green">وصلت كل طلبات الشحنة ✓</p>'}</div>
+  <div class="card"><h2>مطابقة الشحنة: تركيا ↔ العراق</h2>${rcvCheckHtml(rcvCheck(ar))}</div>
   <div class="card actions"><button class="btn fill" data-act="scanDone" ${got.length?'':'disabled'}>إغلاق الاستلام (تم)</button><button class="btn gray" data-act="cancelRcv">إلغاء</button>${M.report?'<button class="btn" data-act="reprint">إعادة حفظ آخر PDF</button>':''}</div>`;
 }
 function addScanRcv(){
@@ -538,10 +555,14 @@ function finishRcv(){
   const found=(ar.rcvIds||[]).map(find).filter(o=>o&&o.status==='في الطريق');
   if(!found.length)return;
   const left=onWay(ar).filter(o=>!found.includes(o)).length;
-  if(!confirm('إغلاق استلام «'+ar.name+'» وتغيير حالة '+found.length+' طلب إلى «وصل العراق»؟'+(left?'\nيبقى '+left+' طلب «في الطريق» لأنه لم يُمسح.':'')))return;
+  const ck=rcvCheck(ar);
+  let warn='';
+  if(!ck.ok)warn='\n\n⚠️ عدم تطابق بين تركيا والعراق:\nتركيا: '+ck.tr.n+' طلب ('+money(ck.tr.total)+')  |  العراق: '+ck.ir.n+' طلب ('+money(ck.ir.total)+')'+(ck.missing.length?'\nمُسحت في تركيا ولم تصل: '+ck.missing.map(code).join('، '):'')+(ck.extra.length?'\nمُسحت في العراق وليست من الشحنة: '+ck.extra.map(code).join('، '):'');
+  if(!confirm('إغلاق استلام «'+ar.name+'» وتغيير حالة '+found.length+' طلب إلى «وصل العراق»؟'+warn))return;
   found.forEach(o=>setStatus(o,'وصل العراق'));
+  const ck2=rcvCheck(ar);
   ar.rcvOpen=false;ar.rcvIds=[];ar.rcvDate=today();ar.received=onWay(ar).length===0;save();
-  M.report=makeReport(found,{...M,title:M.title+' - الشحنة: '+ar.name});
+  M.report=makeReport(found,{...M,title:M.title+' - الشحنة: '+ar.name,extra:'<h3>مطابقة الشحنة: تركيا ↔ العراق</h3>'+rcvCheckHtml(ck2,true)});
   M.msg={text:'تم استلام '+found.length+' طلب من '+ar.name+(left?' - بقي '+left+' في الطريق':' - وصلت الشحنة كاملة'),ok:true};
   render();printReport(M);
 }
@@ -721,7 +742,7 @@ function makeReport(list,M){
   return{date,html:`<div class="report"><h3>فوراً العراق - ${M.title}</h3>
     <p>التاريخ: <bdi dir="ltr">${date}</bdi> | عدد الطلبات: ${list.length}</p>
     <table><thead><tr><th>#</th><th>رقم الطلب</th><th>الزبون</th><th>الإجمالي الكلي</th></tr></thead><tbody>${byPerson(list).map((g,n)=>`<tr><td>${n+1}</td><td dir="ltr">${g.map(code).join('<br>')}</td><td>${esc(g[0].name)}</td><td>${money(grandSum(g))}</td></tr>`).join('')}</tbody></table>
-    <div class="total">الإجمالي الكلي: ${money(grandSum(list))}</div></div>`};
+    ${M.extra||''}<div class="total">الإجمالي الكلي: ${money(grandSum(list))}</div></div>`};
 }
 function printReport(M){
   const title=document.title;
