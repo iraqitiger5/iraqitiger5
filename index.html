@@ -284,10 +284,10 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()
 const SITES=[
 ['Trendyol','trendyol.com','https://www.trendyol.com/ar','#f27a1a'],['Zara','zara.com','https://www.zara.com/tr','#111827'],['Mango','mango.com','https://shop.mango.com/tr','#374151'],['Gratis','gratis.com','https://www.gratis.com','#db2777'],
 ['Bershka','bershka.com','https://www.bershka.com/tr','#0e7490'],['Pull&Bear','pullandbear.com','https://www.pullandbear.com/tr','#b45309'],['Trendyolmilla','trendyol-milla.com','https://www.trendyol.com/trendyolmilla','#be185d'],['H&M','hm.com','https://www2.hm.com/tr_tr','#e50010'],
-['Stradivarius','stradivarius.com','https://www.stradivarius.com/tr','#0f766e'],['Massimo Dutti','massimodutti.com','https://www.massimodutti.com/tr','#44403c'],['Polo','uspoloassn.com.tr','https://www.uspoloassn.com.tr','#1e3a8a'],['Watsons','watsons.com.tr','https://www.watsons.com.tr','#0891b2'],
-['Colin\'s','colins.com.tr','https://www.colins.com.tr','#1d4ed8'],['DeFacto','defacto.com.tr','https://www.defacto.com.tr','#0f766e'],['Skechers','skechers.com.tr','https://www.skechers.com.tr','#2563eb'],['Karaca','karaca.com','https://www.karaca.com','#7c2d12'],
+['Stradivarius','stradivarius.com','https://www.stradivarius.com/tr','#0f766e'],['Massimo Dutti','massimodutti.com','https://www.massimodutti.com/tr','#44403c'],['Polo','tr.uspoloassn.com','https://tr.uspoloassn.com','#1e3a8a'],['Watsons','watsons.com.tr','https://www.watsons.com.tr/search/watsons%20edt?query=watsons%20edt:most-relevant:masterBrandName:WATSONS:flopLowestPriceValue:300%20TO%20100000.99','#0891b2'],
+['Colin\'s','colins.com.tr','https://www.colins.com.tr','#1d4ed8'],['DeFacto','defacto.com.tr','https://www.defacto.com.tr','#0f766e'],['Sketchers','skechers.com.tr','https://www.skechers.com.tr','#2563eb'],['Karaca','karaca.com','https://www.karaca.com','#7c2d12'],
 ['Hepsiburada','hepsiburada.com','https://www.hepsiburada.com','#ea580c'],['Sephora','sephora.com.tr','https://www.sephora.com.tr','#111827'],['ADL','adl.com.tr','https://www.adl.com.tr','#6d28d9'],['Avva','avva.com.tr','https://www.avva.com.tr','#15803d']];
-$('#sites').innerHTML=SITES.map(([n,d,u,c])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><svg class="ext" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span class="lg" style="--c:${c}"><img src="https://www.google.com/s2/favicons?domain=${esc(d)}&sz=128" alt="" width="46" height="46" loading="lazy"><b aria-hidden="true">${esc(n[0])}</b></span>${esc(n)}<small>${esc(d)}</small></a>`).join('');
+$('#sites').innerHTML=SITES.map(([n,d,u,c])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><svg class="ext" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span class="lg" style="--c:${c}"><img src="https://www.google.com/s2/favicons?domain=${esc(d)}&sz=128" data-d="${esc(d)}" referrerpolicy="no-referrer" alt="" width="46" height="46" loading="lazy"><b aria-hidden="true">${esc(n[0])}</b></span>${esc(n)}<small>${esc(d)}</small></a>`).join('');
 
 $('#yr').textContent=new Date().getFullYear();
 $('#siteCount').textContent=SITES.length+' متجر';
@@ -391,7 +391,14 @@ document.addEventListener('click',e=>{
     l.append(big,x);l.addEventListener('click',closeLb);document.body.appendChild(l);return}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLb()});
-document.querySelectorAll('#sites .lg img').forEach(im=>{const mark=()=>{if(im.naturalWidth>16)im.parentElement.classList.add('ok');else im.remove()};im.addEventListener('load',mark);im.addEventListener('error',()=>im.remove());if(im.complete)mark()});
+// الشعار الحقيقي: نجرّب عدة مصادر بالترتيب، وإن فشلت كلها يبقى حرف المتجر
+const LOGO_SRC=d=>[`https://www.google.com/s2/favicons?domain=${d}&sz=128`,`https://icons.duckduckgo.com/ip3/${d}.ico`,`https://${d}/apple-touch-icon.png`,`https://${d}/apple-touch-icon-180x180.png`,`https://${d}/favicon.ico`];
+document.querySelectorAll('#sites .lg img').forEach(im=>{
+  const list=LOGO_SRC(im.dataset.d);let k=0;
+  const next=()=>{k++;if(k<list.length){im.src=list[k]}else im.remove()};
+  const mark=()=>{if(im.naturalWidth>16)im.parentElement.classList.add('ok');else next()};
+  im.addEventListener('load',mark);im.addEventListener('error',next);if(im.complete&&im.naturalWidth)mark();
+});
 init();
 tab(location.hash==='#track'?'track':'order');
 // إظهار / إخفاء الرمز السري
