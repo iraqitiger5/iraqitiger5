@@ -434,7 +434,7 @@ function render(){
       const cnt=st=>db.orders.filter(o=>o.status===st).length,pickN=[...checked].filter(id=>list.some(o=>o.id===id)).length;
       h+=`<div class="card ord">
         <div class="ord-top"><div class="chips2" role="tablist">${[['','الكل',db.orders.length],...STATUS.map(x=>[x,x,cnt(x)])].map(([v,l,n])=>`<button type="button" class="chip2 ${statusFilter===v?'on':''}" data-st-filter="${esc(v)}" ${v?`data-st="${esc(v)}"`:''}>${esc(l)}<b>${n}</b></button>`).join('')}</div>
-        <div class="ord-tools"><label class="selall"><input type="checkbox" data-chkall> تحديد الكل</label><button class="btn small" data-act="ordersPdf">⬇ حفظ PDF ${pickN?'('+pickN+')':'(الكل)'}</button></div></div>
+        <div class="ord-tools"><label class="selall"><input type="checkbox" data-chkall ${list.length&&list.every(o=>checked.has(o.id))?'checked':''}> تحديد الكل</label><button class="btn small" data-act="ordersPdf">⬇ حفظ PDF ${pickN?'('+pickN+')':'(الكل)'}</button></div></div>
         ${table(['','رقم الطلب','الزبون','المحافظة','المنتجات','الإجمالي','التاريخ','الحالة',''],rows)}
         <div class="ord-foot">${list.length} طلب${statusFilter?' — '+esc(statusFilter):''}${pickN?' · المحدد '+pickN:' · بدون تحديد = كل الطلبات المعروضة في PDF'}</div></div>`;
     }else{
