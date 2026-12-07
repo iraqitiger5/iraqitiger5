@@ -73,6 +73,7 @@ td input,td select{margin:0;min-width:80px}
 tr.late>td{background:#fee2e2;color:#b91c1c}tr.late .note{color:#b91c1c}
 .pagehead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}.pagehead h1{margin:0}
 
+.rcvTxt{margin-top:4px;font-size:12px;font-weight:700;color:#166534}
 .audbar{display:flex;gap:8px;flex-wrap:wrap}.audbar input{flex:1 1 100%}.audbar select{width:auto;flex:1 1 160px}
 .audchip{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:12px;background:#eef;color:#334}
 .audchip.green{background:#dcfce7;color:#166534}.audchip.orange{background:#ffedd5;color:#9a3412}.audchip.red{background:#fee2e2;color:#991b1b}
@@ -400,7 +401,7 @@ async function showItems(o){
     `${o.shipOnly?'':'<br>السعر: '+money(num(i.iqd))+(num(i.try)?' <span class="note">('+num(i.try)+' TL)</span>':'')+(q>1?' — المجموع: '+money(num(i.iqd)*q):'')}`+
     `${num(i.ship)?'<br>أجور الشحن: '+money(num(i.ship))+(q>1?' للقطعة — المجموع: '+money(num(i.ship)*q):''):''}`+
     `${u?`<br><a href="${u}" target="_blank" rel="noopener">رابط المنتج</a>`:''}</td>`+
-    `<td style="text-align:center"><input type="checkbox" data-recv="${n}" ${i.received?'checked':''} aria-label="تم الاستلام" style="width:auto;margin:0"></td></tr>`});
+    `<td style="text-align:center"><input type="checkbox" data-recv="${n}" ${i.received?'checked':''} aria-label="تم الاستلام" style="width:auto;margin:0"><div class="rcvTxt">${i.received?'تم الاستلام في تركيا':''}</div></td></tr>`});
   const t=totals(o);
   $('#itemsBody').innerHTML=`<h2>تفاصيل الطلب ${esc(code(o))} — ${esc(o.name)}</h2>${table(['#','الصورة','المنتج','تم الاستلام'],rows)}<p><b>الإجمالي الكلي: ${money(t.total)}</b></p>`;
   if(!$('#itemsDlg').open)$('#itemsDlg').showModal();
@@ -409,7 +410,7 @@ document.addEventListener('click',e=>{if(e.target.id==='itemsClose')$('#itemsDlg
 document.addEventListener('change',e=>{
   const c=e.target.closest('[data-recv]');if(!c)return;
   const o=find(viewId),i=o&&o.items[Number(c.dataset.recv)];if(!i)return;
-  i.received=c.checked;save();
+  i.received=c.checked;const tx=c.parentElement.querySelector('.rcvTxt');if(tx)tx.textContent=c.checked?'تم الاستلام في تركيا':'';save();
 });
 async function deleteOrder(o){
   const {error}=await sb.from('orders').delete().eq('id',o.id);
