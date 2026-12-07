@@ -66,7 +66,7 @@ td input,td select{margin:0;min-width:80px}
 .sum b{display:block;font-size:21px;margin-top:6px}.sum.main{background:var(--ol);color:var(--o)}
 .sum input{text-align:center;font-weight:700;font-size:17px}
 .red{color:#dc2626}.green{color:#15803d}
-.actions{display:flex;gap:10px;flex-wrap:wrap}.actions .end{margin-inline-start:auto}
+.actions{display:flex;gap:10px;flex-wrap:wrap}.savebar{position:sticky;bottom:0;z-index:6;box-shadow:0 -6px 16px rgba(0,0,0,.10);align-items:center}.actions .end{margin-inline-start:auto}
 .badge{display:inline-block;padding:3px 10px;border-radius:20px;background:var(--ol);font-size:12px;white-space:nowrap}
 .note{color:var(--mut);font-size:12px}
 @media(max-width:800px){.wrap{flex-direction:column}nav{width:100%;flex-direction:row;overflow-x:auto}nav button{white-space:nowrap}main{width:100%}header{flex-wrap:wrap}}
@@ -179,7 +179,8 @@ const GOV=['بغداد','البصرة','نينوى','أربيل','كركوك','�
 const PAGES={home:'الرئيسية',requests:'طلبات الزبائن',orders:'الطلبات',add:'+ إضافة طلب',customers:'الزبائن',accounts:'الحسابات',audit:'سجل المدراء',scan:'استلام في تركيا',receive:'استلام في العراق',settings:'الإعدادات'};
 const DEFAULTS={fee:10000,usdTry:0,usdIqd:0,costTry:0,costIqd:0,costShip:0};
 let db={orders:[],customers:[],shipments:[],nextPkg:1,...DEFAULTS};
-let requests=[],role=null,sb=null;
+let requests=[],role=null,sb=null,dirtyDraft=false;
+addEventListener('beforeunload',e=>{if(dirtyDraft&&typeof draft!=='undefined'&&draft){e.preventDefault();e.returnValue=''}});
 const snap=new Map();let snapC=new Map(),snapS='';
 const allowed=k=>role==='admin'||k==='scan'||k==='receive';
 const pendingCount=()=>requests.filter(r=>r.status==='pending').length;
@@ -418,7 +419,7 @@ async function deleteOrder(o){
 
 const locked=o=>o.status!==STATUS[0];
 const lock=o=>locked(o)?'disabled title="مقفل: الطلب لم يعد في حالة تم الشراء"':'';
-function go(p){page=p;if(p==='add'&&!draft)draft=blank();if(p==='audit')loadAudit(true);render()}
+function go(p){if(p!=='add')dirtyDraft=false;page=p;if(p==='add'&&!draft)draft=blank();if(p==='audit')loadAudit(true);render()}
 function renderNav(){
   document.title=(pendingCount()?'('+pendingCount()+') ':'')+'Fawran Iraq - لوحة الإدارة';
   const count=st=>db.orders.filter(o=>o.status===st).length;
@@ -722,7 +723,7 @@ function form(){
   <div class="card"><h2>تفاصيل الطلب</h2><div class="grid"><label>رقم الطلب<input readonly value="${esc(o.code||'يُحدد عند الحفظ')}"></label>${f('date','تاريخ الطلب','type="date"')}<label>طريقة الشحن<select data-f="method">${opts(['تركيا إلى العراق','شحن جوي','شحن بري'],o.method)}</select></label><label>حالة الطلب<select data-f="status">${opts(STATUS,o.status)}</select></label><label>الشحنة<select data-f="pkg"><option value="">بدون شحنة</option>${db.shipments.map(x=>`<option value="${x.id}" ${inPkg(o,x.id)?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div></div>
   <div class="card"><h2>المنتجات</h2>${table(o.shipOnly?['#','صورة المنتج','اسم المنتج','اللون','القياس','الكمية','أجور الشحن للقطعة (د.ع)','إجراءات']:['#','رابط المنتج','صورة المنتج','اسم المنتج','اللون','القياس','الكمية','سعر تركيا (TRY)','بالدولار ($)','سعر القطعة (د.ع)','أجور الشحن للقطعة (د.ع)','إجراءات'],rows)}<p><button class="btn small" data-act="addItem">+ إضافة منتج آخر</button></p></div>
   <div class="card sums">${o.shipOnly?'':sum('مجموع المنتجات','<span id="sGoods"></span>')}${sum('مجموع أجور الشحن','<span id="sShip"></span>')}${num(o.ship)>0?`<div class="sum">أجور شحن قديمة على الطلب<input data-f="ship" inputmode="numeric" value="${esc(o.ship)}"><span class="note">ضعها صفراً بعد نقلها إلى المنتجات</span></div>`:''}${sum('الإجمالي الكلي','<span id="sTotal"></span>','main')}<div class="sum">المبلغ المدفوع<input data-f="paid" inputmode="numeric" value="${o.paid}"></div>${sum('المتبقي','<span id="sRest"></span>','red')}${sum('حالة الدفع','<span id="sPay"></span>','green')}</div>
-  <div class="card actions"><button class="btn fill" data-act="save">حفظ الطلب</button><button class="btn" data-act="saveSend">حفظ وإرسال للزبون</button><button class="btn gray end" data-act="cancel">إلغاء</button></div>`;
+  <div class="card actions savebar">${dirtyDraft?'<b class="red" style="align-self:center">⚠ لم يُحفظ التعديل بعد - اضغط «حفظ الطلب» لتثبيته</b>':''}<button class="btn fill" data-act="save">حفظ الطلب</button><button class="btn" data-act="saveSend">حفظ وإرسال للزبون</button><button class="btn gray end" data-act="cancel">إلغاء</button></div>`;
 }
 const plain=v=>String(v??'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
 function suggest(){
@@ -763,7 +764,7 @@ async function saveOrder(send){
       if(!error){const r=requests.find(x=>x.id===reqId);if(r){r.status='converted';r.order_id=copy.id}}
     }
   }catch(e){savingOrder=false;document.querySelectorAll('[data-act=save],[data-act=saveSend]').forEach(b=>b.disabled=false);return alert('تعذر حفظ الطلب: '+errText(e))}
-  savingOrder=false;
+  savingOrder=false;dirtyDraft=false;
   copy.items=copy.items.map(i=>({...i,img:''}));
   const n=db.orders.findIndex(x=>x.id===copy.id);n<0?db.orders.push(copy):db.orders[n]=copy;
   snap.set(copy.id,JSON.stringify(orderToRow(copy)));
@@ -902,12 +903,12 @@ document.addEventListener('click',e=>{
   else if(d.act==='saveCust')saveCust()
   else if(d.act==='allCodes')allCodes()
   else if(d.forget!==undefined){if(confirm('حذف هذا الزبون من المحفوظين؟')){db.customers=db.customers.filter(c=>phoneKey(c.phone)!==d.forget);save();render()}}
-  else if(d.rm){draft.items.splice(Number(d.rm),1);if(!draft.items.length)draft.items.push(newItem());render()}
+  else if(d.rm){dirtyDraft=true;draft.items.splice(Number(d.rm),1);if(!draft.items.length)draft.items.push(newItem());render()}
   else if(d.pic){picRow=Number(d.pic);$('#picFile').click()}
   else if(d.act==='addItem'){draft.items.push(newItem());render()}
   else if(d.act==='save')saveOrder(false);
   else if(d.act==='saveSend')saveOrder(true);
-  else if(d.act==='cancel'){draft=null;go('orders')}
+  else if(d.act==='cancel'){dirtyDraft=false;draft=null;go('orders')}
   else if(d.act==='auditMore')loadAudit(false);
   else if(d.act==='export')exportBackup();
   else if(d.act==='import')$('#jsonFile').click();
@@ -917,9 +918,9 @@ function edit(e){
   if(d.aq!==undefined){audit.q=el.value;clearTimeout(audit.timer);audit.timer=setTimeout(()=>loadAudit(true),350);return}
   if(el.id==='search'){if(page==='add'&&el.value)page='orders';render()}
   else if(d.cf!==undefined){if(custForm)custForm[d.cf]=el.value}
-  else if(d.f){draft[d.f]=el.value;refresh();if(d.f==='name')suggest()}
+  else if(d.f){dirtyDraft=true;draft[d.f]=el.value;refresh();if(d.f==='name')suggest()}
   else if(d.i){
-    const i=draft.items[d.i];i[d.k]=el.value;
+    dirtyDraft=true;const i=draft.items[d.i];i[d.k]=el.value;
     if(d.k==='try'){
       document.querySelector(`[data-usd="${d.i}"]`).textContent=usdText(el.value);
       if(num(db.usdTry)&&num(db.usdIqd)){i.iqd=el.value.trim()?toIqd(el.value):'';document.querySelector(`[data-i="${d.i}"][data-k="iqd"]`).value=i.iqd}
