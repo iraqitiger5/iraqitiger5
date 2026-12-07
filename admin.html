@@ -566,7 +566,7 @@ function refreshScan(){
   const M=MODES[page];if(!M||!$('#scanList'))return;
   const found=getScanned(M),st=$('#scanStatus');
   st.className=M.msg.ok?'green':'red';st.innerHTML='<b></b>';st.firstChild.textContent=M.msg.text;
-  $('#scanList').innerHTML=`<h2>الطلبات الممسوحة (${found.length})</h2>${table(['رقم الطلب','الزبون','عدد المنتجات','الإجمالي الكلي','إجراءات'],byPerson(found).map(g=>`<tr><td dir="ltr">${g.map(code).join('<br>')}</td><td>${esc(g[0].name)}</td><td><b>${pieces(g)}</b></td><td>${money(grandSum(g))}</td><td>${g.map(o=>`<button class="btn small gray" data-unscan="${o.id}">إزالة${g.length>1?' <bdi>'+esc(code(o))+'</bdi>':''}</button>`).join(' ')}</td></tr>`))}<p><b>إجمالي القطع: ${pieces(found)}</b> &nbsp;|&nbsp; <b>الإجمالي الكلي: ${money(grandSum(found))}</b></p>`;
+  $('#scanList').innerHTML=`<h2>الطلبات الممسوحة (${found.length})</h2>${table(['رقم الطلب','الزبون','المنتجات','الإجمالي الكلي','إجراءات'],byPerson(found).map(g=>`<tr><td dir="ltr">${g.map(code).join('<br>')}</td><td>${esc(g[0].name)}</td><td>${prodCount(g)}</td><td>${money(grandSum(g))}</td><td>${g.map(o=>`<button class="btn small gray" data-unscan="${o.id}">إزالة${g.length>1?' <bdi>'+esc(code(o))+'</bdi>':''}</button>`).join(' ')}</td></tr>`))}<p><b>الإجمالي الكلي: ${money(grandSum(found))}</b></p>`;
   $('#scanActions').innerHTML=`<button class="btn fill" data-act="scanDone" ${found.length&&!scanBusy?'':'disabled'}>تم (Done)</button>${M.report?'<button class="btn" data-act="reprint">إعادة حفظ آخر PDF</button>':''}`;
 }
 
@@ -582,7 +582,7 @@ function pkgScanPage(){
   <div class="card"><label>${M.hint}<input id="scanBox" dir="ltr" autocomplete="off" placeholder="0001"></label>
   <p><button class="btn small" data-act="scanAdd">إضافة</button></p>
   <p role="status" class="${M.msg.ok?'green':'red'}"><b>${esc(M.msg.text)}</b></p></div>
-  <div class="card"><h2>الطلبات الممسوحة (${found.length})</h2>${table(['رقم الطلب','الزبون','عدد المنتجات','الإجمالي الكلي','إجراءات'],byPerson(found).map(g=>`<tr><td dir="ltr">${g.map(o=>esc(code(o))).join('<br>')}</td><td>${esc(g[0].name)}</td><td><b>${pieces(g)}</b></td><td>${money(grandSum(g))}</td><td>${g.map(o=>`<button class="btn small gray" data-unscan="${o.id}">إزالة${g.length>1?' <bdi>'+esc(code(o))+'</bdi>':''}</button>`).join(' ')}</td></tr>`))}<p><b>إجمالي القطع: ${pieces(found)}</b> &nbsp;|&nbsp; <b>الإجمالي الكلي: ${money(grandSum(found))}</b></p></div>
+  <div class="card"><h2>الطلبات الممسوحة (${found.length})</h2>${table(['رقم الطلب','الزبون','المنتجات','الإجمالي الكلي','إجراءات'],byPerson(found).map(g=>`<tr><td dir="ltr">${g.map(o=>esc(code(o))).join('<br>')}</td><td>${esc(g[0].name)}</td><td>${prodCount(g)}</td><td>${money(grandSum(g))}</td><td>${g.map(o=>`<button class="btn small gray" data-unscan="${o.id}">إزالة${g.length>1?' <bdi>'+esc(code(o))+'</bdi>':''}</button>`).join(' ')}</td></tr>`))}<p><b>الإجمالي الكلي: ${money(grandSum(found))}</b></p></div>
   <div class="card actions"><button class="btn fill" data-act="scanDone" ${found.length?'':'disabled'}>إغلاق الشحنة (close package)</button>${M.report?'<button class="btn" data-act="reprint">إعادة حفظ آخر PDF</button>':''}</div>${pkgTable()}`;
 }
 function addScanPkg(){
@@ -636,7 +636,7 @@ function rcvPage(){
     <div class="card"><h2>📦 شحنات في الطريق</h2>${open.length?table(['الشحنة','تاريخ الإغلاق','طلبات في الطريق','إجراءات'],open.slice().reverse().map(x=>`<tr><td><b>${esc(x.name)}</b></td><td dir="ltr" style="text-align:right">${esc(x.closedDate||x.date)}</td><td>${onWay(x).length}</td><td><button class="btn small fill" data-openrcv="${x.id}">فتح الاستلام</button></td></tr>`)):'<p class="note">لا توجد شحنات في الطريق. أغلق شحنة من «استلام في تركيا» أولاً.</p>'}</div>${rep}${pkgTable(true)}`;
   }
   const ids=ar.rcvIds||[],got=ids.map(find).filter(Boolean);
-  const tb=(list,btn)=>table(['رقم الطلب','الزبون','عدد المنتجات','الإجمالي الكلي'+(btn?'':''),...(btn?['إجراءات']:[])],byPerson(list).map(g=>`<tr><td dir="ltr">${g.map(o=>esc(code(o))).join('<br>')}</td><td>${esc(g[0].name)}</td><td><b>${pieces(g)}</b></td><td>${money(grandSum(g))}</td>${btn?`<td>${g.map(o=>`<button class="btn small gray" data-unscan="${o.id}">إزالة${g.length>1?' <bdi>'+esc(code(o))+'</bdi>':''}</button>`).join(' ')}</td>`:''}</tr>`));
+  const tb=(list,btn)=>table(['رقم الطلب','الزبون','المنتجات','الإجمالي الكلي'+(btn?'':''),...(btn?['إجراءات']:[])],byPerson(list).map(g=>`<tr><td dir="ltr">${g.map(o=>esc(code(o))).join('<br>')}</td><td>${esc(g[0].name)}</td><td>${prodCount(g)}</td><td>${money(grandSum(g))}</td>${btn?`<td>${g.map(o=>`<button class="btn small gray" data-unscan="${o.id}">إزالة${g.length>1?' <bdi>'+esc(code(o))+'</bdi>':''}</button>`).join(' ')}</td>`:''}</tr>`));
   return`<h1>${PAGES.receive}</h1>
   <div class="card"><h2>📦 استلام الشحنة: ${esc(ar.name)}</h2><p class="note">امسح باركود كل طلب وصل. الطلبات التي لم تُمسح تبقى «في الطريق».</p></div>
   <div class="card"><label>${M.hint}<input id="scanBox" dir="ltr" autocomplete="off" placeholder="0001"></label>
@@ -830,7 +830,7 @@ function printLabels(o){
   $('#pageStyle').textContent='@page{size:100mm 70mm;margin:0}';
   window.print();
 }
-const pieces=list=>list.reduce((t,o)=>t+(o.shipOnly?0:o.items.reduce((s,i)=>i.cancelled?s:s+Math.max(1,num(i.qty)),0)),0);
+const prodCount=list=>list.reduce((t,o)=>t+o.items.length,0);   // نفس عمود «المنتجات» في صفحة الطلبات
 const grandSum=list=>list.reduce((s,o)=>s+totals(o).total,0);
 const byPerson=list=>Object.values(list.reduce((g,o)=>{(g[o.phone.trim()+'|'+o.name.trim()]??=[]).push(o);return g},{}));
 function ordersPdf(){
