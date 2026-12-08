@@ -12,3 +12,8 @@ create policy settings_scanner_read on public.settings for select to authenticat
 
 -- NOTE: دوال scanner_update_order و scanner_set_shipments مطبّقة على قاعدة البيانات (migration v7_scanner_role).
 -- لإعطاء الصلاحية لحساب:  update staff set role='scanner' where user_id='<UID>';
+
+-- v8: موظف المسح يرى كل الصفحات (قراءة فقط)
+create policy customers_scanner_read on public.customers for select to authenticated using (public.is_scanner());
+create policy requests_scanner_read on public.requests for select to authenticated using (public.is_scanner());
+create policy audit_scanner_read on public.audit_log for select to authenticated using (public.is_scanner());

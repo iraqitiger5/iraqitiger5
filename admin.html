@@ -184,7 +184,9 @@ let db={orders:[],customers:[],shipments:[],nextPkg:1,...DEFAULTS};
 let requests=[],role=null,sb=null,dirtyDraft=false;
 addEventListener('beforeunload',e=>{if(dirtyDraft&&typeof draft!=='undefined'&&draft){e.preventDefault();e.returnValue=''}});
 const snap=new Map();let snapC=new Map(),snapS='';
-const allowed=k=>role==='admin'||k==='scan'||k==='receive';
+const allowed=k=>role==='admin'||(role==='scanner'&&k!=='add')||k==='scan'||k==='receive';
+const RO=()=>role==='scanner';   // موظف المسح: يرى كل شيء ولا يعدّل (عدا المسح وفتح/إغلاق الشحنات)
+const RO_ACTS=['newCust','saveCust','allCodes','import','addItem','save','saveSend','assignPkg','cancel'];
 const canData=()=>role==='admin'||role==='scanner';   // مدير، أو موظف مسح (يرى الطلبات ويفتح/يغلق الشحنات فقط)
 const pendingCount=()=>requests.filter(r=>r.status==='pending').length;
 const settingsObj=()=>Object.fromEntries(Object.keys(DEFAULTS).map(k=>[k,num(db[k])]));
@@ -340,7 +342,7 @@ function ingest(rows){
   return changed;
 }
 async function loadRequests(){
-  if(role!=='admin'){requests=[];return}
+  if(!canData()){requests=[];return}
   const {data,error}=await sb.from('requests').select('*').order('id',{ascending:false}).limit(300);
   if(error)throw error;requests=data;
 }
@@ -456,7 +458,7 @@ function homePage(){
 const audit={q:'',ent:'',act:'',rows:[],more:false,loading:false,err:'',timer:null,seq:0};
 const AUD_ACT={add:['إضافة','green'],edit:['تعديل','orange'],delete:['حذف','red']},AUD_ENT={order:'طلب',customer:'زبون',settings:'إعدادات / شحنات'};
 async function loadAudit(reset){
-  if(role!=='admin'||!sb)return;
+  if(!canData()||!sb)return;
   const my=++audit.seq,from=reset?0:audit.rows.length;
   audit.loading=true;audit.err='';if(reset){audit.rows=[];audit.more=false}paintAudit();
   let qy=sb.from('audit_log').select('id,at,admin_email,action,entity,ref,name,detail').order('at',{ascending:false}).order('id',{ascending:false}).range(from,from+99);
@@ -489,12 +491,16 @@ function auditPage(){
   <div class="card" id="auditRes">${auditResHtml()}</div>`;
 }
 function render(){
+  try{return render0()}finally{if(RO())lockUi()}
+}
+function lockUi(){if(page!=='scan')document.querySelectorAll('#main [data-pkgren],#main [data-pkgdel]').forEach(x=>{x.style.display='none'});document.querySelectorAll('#main [data-status],#main [data-set],#main [data-cf],#main [data-f],#main [data-i]').forEach(x=>{x.disabled=true});document.querySelectorAll('#main [data-del],#main [data-edit],#main [data-neworder],#main [data-editcust],#main [data-setcode],#main [data-forget],#main [data-reqconv],#main [data-reqrej],#main [data-shiponly],#main [data-act=newCust],#main [data-act=allCodes],#main [data-act=import],#main [data-act=assignPkg]').forEach(x=>{x.style.display='none'})}
+function render0(){
   if(role==='staff'&&!MODES[page])page='scan';
-  if(role==='scanner'&&page!=='scan'&&page!=='receive')page='scan';
+  if(role==='scanner'&&page==='add')page='orders';
   renderNav();
   const sr0=$('#search'),hd0=document.querySelector('header'),hadFocus=document.activeElement===sr0,selPos=sr0.selectionStart;
   if(sr0.parentElement!==hd0)hd0.insertBefore(sr0,$('#hello'));   // يرجع للأعلى قبل إعادة رسم الصفحة
-  if(role==='admin'){const sr=$('#search'),hl=$('#hello'),home=page==='home';
+  if(role==='admin'||role==='scanner'){const sr=$('#search'),hl=$('#hello'),home=page==='home';
     if(home){sr.value='';const d=new Date(),hr=d.getHours(),g=hr<5?'مساء الخير 🌙':hr<12?'صباح الخير ☀️':hr<17?'نهارك سعيد 🌤️':'مساء الخير 🌙';
       hl.innerHTML='<b>'+g+'</b><span>'+d.toLocaleDateString('ar-IQ',{weekday:'long',day:'numeric',month:'long',year:'numeric',numberingSystem:'latn'})+' · نتمنى لك يوماً مليئاً بالطلبات</span>'}
     sr.style.display=(home||page==='audit')?'none':'';hl.style.display=home?'':'none'}
@@ -877,6 +883,17 @@ function printReport(M){
   window.print();
 }
 const find=id=>db.orders.find(o=>o.id===Number(id));
+// ---- موظف المسح: منع كل أنواع التعديل (يبقى المسح وفتح/إغلاق الشحنات) ----
+document.addEventListener('click',e=>{
+  if(!RO())return;
+  const el=e.target.closest('[data-del],[data-edit],[data-neworder],[data-shiponly],[data-reqconv],[data-reqrej],[data-editcust],[data-setcode],[data-gen],[data-forget],[data-pkgren],[data-pkgdel],[data-cx],[data-rm],[data-pic],[data-act]');
+  if(!el)return;const d=el.dataset;
+  if(d.del||d.edit||d.neworder!==undefined||d.shiponly!==undefined||d.reqconv||d.reqrej||d.editcust!==undefined||d.setcode!==undefined||d.gen||d.forget!==undefined||(page!=='scan'&&(d.pkgren||d.pkgdel))||d.cx!==undefined||d.rm||d.pic||(d.act&&RO_ACTS.includes(d.act))){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+['change','input'].forEach(ev=>document.addEventListener(ev,e=>{
+  if(!RO())return;const d=e.target.dataset||{};
+  if(d.status||d.set||d.cf!==undefined||d.f||d.i||d.k){e.preventDefault();e.stopImmediatePropagation()}
+},true));
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-go],[data-act],[data-edit],[data-send],[data-print],[data-rm],[data-unscan],[data-navtoggle],[data-sub],[data-pick],[data-neworder],[data-editcust],[data-setcode],[data-gen],[data-forget],[data-pic],[data-reqconv],[data-reqrej],[data-logout],[data-view],[data-del],[data-addtoggle],[data-shiponly],[data-cx],[data-pkgren],[data-pkgdel],[data-openrcv],[data-st-filter]');if(!el)return;
   const d=el.dataset;
@@ -1085,7 +1102,7 @@ async function start(user){
   $('#whoTxt').textContent=(user.email||'')+' - '+(role==='admin'?'مدير':role==='scanner'?'موظف مسح':'موظف');
   if(canData()){
     try{await loadAll()}catch(e){alert('تعذر تحميل البيانات: '+errText(e))}
-    if(role==='admin'){page='home';save()}else{page='scan';$('#search').style.display='none'}
+    if(role==='admin'){page='home';save()}else if(role==='scanner'){page='home'}else{page='scan';$('#search').style.display='none'}
   }else{page='scan';$('#search').style.display='none'}
   go(page);
 }
