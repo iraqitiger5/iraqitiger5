@@ -17,3 +17,7 @@ create policy settings_scanner_read on public.settings for select to authenticat
 create policy customers_scanner_read on public.customers for select to authenticated using (public.is_scanner());
 create policy requests_scanner_read on public.requests for select to authenticated using (public.is_scanner());
 create policy audit_scanner_read on public.audit_log for select to authenticated using (public.is_scanner());
+
+-- v9: موظف المسح يستطيع إنشاء طلب «شحن فقط» جديد فقط (بدون تعديل أو حذف)
+create policy orders_scanner_insert_shiponly on public.orders for insert to authenticated
+  with check (public.is_scanner() and (data->>'shipOnly')='true' and status='تم الشراء');

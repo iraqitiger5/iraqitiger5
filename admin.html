@@ -184,8 +184,9 @@ let db={orders:[],customers:[],shipments:[],nextPkg:1,...DEFAULTS};
 let requests=[],role=null,sb=null,dirtyDraft=false;
 addEventListener('beforeunload',e=>{if(dirtyDraft&&typeof draft!=='undefined'&&draft){e.preventDefault();e.returnValue=''}});
 const snap=new Map();let snapC=new Map(),snapS='';
-const allowed=k=>role==='admin'||(role==='scanner'&&k!=='add')||k==='scan'||k==='receive';
+const allowed=k=>role==='admin'||role==='scanner'||k==='scan'||k==='receive';
 const RO=()=>role==='scanner';   // موظف المسح: يرى كل شيء ولا يعدّل (عدا المسح وفتح/إغلاق الشحنات)
+const SHIPNEW=()=>role==='scanner'&&page==='add'&&!!draft&&!!draft.shipOnly&&!draft.id;   // موظف المسح يستطيع إنشاء طلب «شحن فقط» جديد فقط
 const RO_ACTS=['newCust','saveCust','allCodes','import','addItem','save','saveSend','assignPkg','cancel'];
 const canData=()=>role==='admin'||role==='scanner';   // مدير، أو موظف مسح (يرى الطلبات ويفتح/يغلق الشحنات فقط)
 const pendingCount=()=>requests.filter(r=>r.status==='pending').length;
@@ -439,7 +440,7 @@ function go(p){if(p!=='add')dirtyDraft=false;page=p;if(p==='add'&&!draft)draft=b
 function renderNav(){
   document.title=(pendingCount()?'('+pendingCount()+') ':'')+'Fawran Iraq - لوحة الإدارة';
   const count=st=>db.orders.filter(o=>o.status===st).length;
-  $('#nav').innerHTML=Object.entries(PAGES).filter(([k])=>allowed(k)&&k!=='requests').map(([k,v])=>(k==='add'?`<div class="navrow"><button class="${k===page&&!(draft&&draft.shipOnly)?'on':''}" data-go="add">${v}</button><button class="plus ${addOpen?'open':''}" data-addtoggle aria-expanded="${addOpen}" aria-label="${addOpen?'إخفاء':'إظهار'} أنواع الطلب">${addOpen?'−':'+'}</button></div>`+(addOpen?`<button class="sub ${page==='add'&&draft&&draft.shipOnly?'on':''}" data-shiponly><span>شحن فقط</span></button>`:''):k==='orders'?`<div class="navrow"><button class="${k===page&&!statusFilter?'on':''}" data-go="${k}">${v}${db.orders.length?` <span class="badge" style="color:var(--o)">${db.orders.length}</span>`:''}</button><button class="plus ${navOpen?'open':''}" data-navtoggle aria-expanded="${navOpen}" aria-label="${navOpen?'إخفاء':'إظهار'} حالات الطلبات">${navOpen?'−':'+'}</button></div>`:`<button class="${k===page?'on':''}" data-go="${k}">${v}${k==='requests'&&pendingCount()?` <span class="badge" style="color:var(--o)">${pendingCount()}</span>`:''}</button>`)+(k==='orders'&&navOpen?STATUS.map(st=>`<button class="sub ${page==='orders'&&statusFilter===st?'on':''}" data-sub="${st}"><span>${st}</span><span class="badge" style="color:var(--o)">${count(st)}</span></button>`).join(''):'')).join('');
+  $('#nav').innerHTML=Object.entries(PAGES).filter(([k])=>allowed(k)&&k!=='requests').map(([k,v])=>(k==='add'?`<div class="navrow"><button class="${k===page&&!(draft&&draft.shipOnly)?'on':''}" ${role==='scanner'?'data-addtoggle':'data-go="add"'}>${v}</button><button class="plus ${addOpen?'open':''}" data-addtoggle aria-expanded="${addOpen}" aria-label="${addOpen?'إخفاء':'إظهار'} أنواع الطلب">${addOpen?'−':'+'}</button></div>`+(addOpen?`<button class="sub ${page==='add'&&draft&&draft.shipOnly?'on':''}" data-shiponly><span>شحن فقط</span></button>`:''):k==='orders'?`<div class="navrow"><button class="${k===page&&!statusFilter?'on':''}" data-go="${k}">${v}${db.orders.length?` <span class="badge" style="color:var(--o)">${db.orders.length}</span>`:''}</button><button class="plus ${navOpen?'open':''}" data-navtoggle aria-expanded="${navOpen}" aria-label="${navOpen?'إخفاء':'إظهار'} حالات الطلبات">${navOpen?'−':'+'}</button></div>`:`<button class="${k===page?'on':''}" data-go="${k}">${v}${k==='requests'&&pendingCount()?` <span class="badge" style="color:var(--o)">${pendingCount()}</span>`:''}</button>`)+(k==='orders'&&navOpen?STATUS.map(st=>`<button class="sub ${page==='orders'&&statusFilter===st?'on':''}" data-sub="${st}"><span>${st}</span><span class="badge" style="color:var(--o)">${count(st)}</span></button>`).join(''):'')).join('');
 }
 function homePage(){
   const all=db.orders,liveAll=all.filter(o=>o.status!=='ملغي'),T=liveAll.map(totals);
@@ -491,12 +492,12 @@ function auditPage(){
   <div class="card" id="auditRes">${auditResHtml()}</div>`;
 }
 function render(){
-  try{return render0()}finally{if(RO())lockUi()}
+  try{return render0()}finally{if(RO()&&!SHIPNEW())lockUi()}
 }
 function lockUi(){if(page!=='scan')document.querySelectorAll('#main [data-pkgren],#main [data-pkgdel]').forEach(x=>{x.style.display='none'});document.querySelectorAll('#main [data-status],#main [data-set],#main [data-cf],#main [data-f],#main [data-i]').forEach(x=>{x.disabled=true});document.querySelectorAll('#main [data-del],#main [data-edit],#main [data-neworder],#main [data-editcust],#main [data-setcode],#main [data-forget],#main [data-reqconv],#main [data-reqrej],#main [data-shiponly],#main [data-act=newCust],#main [data-act=allCodes],#main [data-act=import],#main [data-act=assignPkg]').forEach(x=>{x.style.display='none'})}
 function render0(){
   if(role==='staff'&&!MODES[page])page='scan';
-  if(role==='scanner'&&page==='add')page='orders';
+  if(role==='scanner'&&page==='add'&&!SHIPNEW())page='orders';
   renderNav();
   const sr0=$('#search'),hd0=document.querySelector('header'),hadFocus=document.activeElement===sr0,selPos=sr0.selectionStart;
   if(sr0.parentElement!==hd0)hd0.insertBefore(sr0,$('#hello'));   // يرجع للأعلى قبل إعادة رسم الصفحة
@@ -885,13 +886,13 @@ function printReport(M){
 const find=id=>db.orders.find(o=>o.id===Number(id));
 // ---- موظف المسح: منع كل أنواع التعديل (يبقى المسح وفتح/إغلاق الشحنات) ----
 document.addEventListener('click',e=>{
-  if(!RO())return;
+  if(!RO()||SHIPNEW())return;
   const el=e.target.closest('[data-del],[data-edit],[data-neworder],[data-shiponly],[data-reqconv],[data-reqrej],[data-editcust],[data-setcode],[data-gen],[data-forget],[data-pkgren],[data-pkgdel],[data-cx],[data-rm],[data-pic],[data-act]');
   if(!el)return;const d=el.dataset;
-  if(d.del||d.edit||d.neworder!==undefined||d.shiponly!==undefined||d.reqconv||d.reqrej||d.editcust!==undefined||d.setcode!==undefined||d.gen||d.forget!==undefined||(page!=='scan'&&(d.pkgren||d.pkgdel))||d.cx!==undefined||d.rm||d.pic||(d.act&&RO_ACTS.includes(d.act))){e.preventDefault();e.stopImmediatePropagation()}
+  if(d.del||d.edit||d.neworder!==undefined||d.reqconv||d.reqrej||d.editcust!==undefined||d.setcode!==undefined||d.gen||d.forget!==undefined||(page!=='scan'&&(d.pkgren||d.pkgdel))||d.cx!==undefined||d.rm||d.pic||(d.act&&RO_ACTS.includes(d.act))){e.preventDefault();e.stopImmediatePropagation()}
 },true);
 ['change','input'].forEach(ev=>document.addEventListener(ev,e=>{
-  if(!RO())return;const d=e.target.dataset||{};
+  if(!RO()||SHIPNEW())return;const d=e.target.dataset||{};
   if(d.status||d.set||d.cf!==undefined||d.f||d.i||d.k){e.preventDefault();e.stopImmediatePropagation()}
 },true));
 document.addEventListener('click',e=>{
