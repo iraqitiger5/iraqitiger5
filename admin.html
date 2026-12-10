@@ -185,7 +185,7 @@ let requests=[],role=null,sb=null,dirtyDraft=false;
 addEventListener('beforeunload',e=>{if(dirtyDraft&&typeof draft!=='undefined'&&draft){e.preventDefault();e.returnValue=''}});
 const snap=new Map();let snapC=new Map(),snapS='';
 const isAdm=()=>role==='admin'||role==='manager';   // مدير كامل أو «مدير بدون الحسابات وسجل المدراء»
-const allowed=k=>role==='admin'||(role==='manager'&&k!=='accounts'&&k!=='audit')||role==='scanner'||k==='scan'||k==='receive';
+const allowed=k=>role==='admin'||role==='scanner'||(role==='manager'?(k!=='accounts'&&k!=='audit'&&k!=='scan'):(k==='scan'||k==='receive'));
 const RO=()=>role==='scanner';   // موظف المسح: يرى كل شيء ولا يعدّل (عدا المسح وفتح/إغلاق الشحنات)
 const SHIPNEW=()=>role==='scanner'&&page==='add'&&!!draft&&!!draft.shipOnly;   // موظف المسح يستطيع إنشاء طلب «شحن فقط» جديد فقط
 const RO_ACTS=['newCust','saveCust','allCodes','import','addItem','save','saveSend','assignPkg','cancel'];
@@ -441,7 +441,7 @@ function go(p){if(p!=='add')dirtyDraft=false;page=p;if(p==='add'&&!draft)draft=b
 function renderNav(){
   document.title=(pendingCount()?'('+pendingCount()+') ':'')+'Fawran Iraq - لوحة الإدارة';
   const count=st=>db.orders.filter(o=>o.status===st).length;
-  $('#nav').innerHTML=Object.entries(PAGES).filter(([k])=>allowed(k)&&k!=='requests').map(([k,v])=>(k==='add'?`<div class="navrow"><button class="${k===page&&!(draft&&draft.shipOnly)?'on':''}" ${role==='scanner'?'data-addtoggle':'data-go="add"'}>${v}</button><button class="plus ${addOpen?'open':''}" data-addtoggle aria-expanded="${addOpen}" aria-label="${addOpen?'إخفاء':'إظهار'} أنواع الطلب">${addOpen?'−':'+'}</button></div>`+(addOpen?`<button class="sub ${page==='add'&&draft&&draft.shipOnly?'on':''}" data-shiponly><span>شحن فقط</span></button>`:''):k==='orders'?`<div class="navrow"><button class="${k===page&&!statusFilter?'on':''}" data-go="${k}">${v}${db.orders.length?` <span class="badge" style="color:var(--o)">${db.orders.length}</span>`:''}</button><button class="plus ${navOpen?'open':''}" data-navtoggle aria-expanded="${navOpen}" aria-label="${navOpen?'إخفاء':'إظهار'} حالات الطلبات">${navOpen?'−':'+'}</button></div>`:`<button class="${k===page?'on':''}" data-go="${k}">${v}${k==='requests'&&pendingCount()?` <span class="badge" style="color:var(--o)">${pendingCount()}</span>`:''}</button>`)+(k==='orders'&&navOpen?STATUS.map(st=>`<button class="sub ${page==='orders'&&statusFilter===st?'on':''}" data-sub="${st}"><span>${st}</span><span class="badge" style="color:var(--o)">${count(st)}</span></button>`).join(''):'')).join('');
+  $('#nav').innerHTML=Object.entries(PAGES).filter(([k])=>allowed(k)&&k!=='requests').map(([k,v])=>(k==='add'?`<div class="navrow"><button class="${k===page&&!(draft&&draft.shipOnly)?'on':''}" ${role==='scanner'?'data-addtoggle':'data-go="add"'}>${v}</button><button class="plus ${addOpen?'open':''}" data-addtoggle aria-expanded="${addOpen}" aria-label="${addOpen?'إخفاء':'إظهار'} أنواع الطلب">${addOpen?'−':'+'}</button></div>`+(addOpen&&role!=='manager'?`<button class="sub ${page==='add'&&draft&&draft.shipOnly?'on':''}" data-shiponly><span>شحن فقط</span></button>`:''):k==='orders'?`<div class="navrow"><button class="${k===page&&!statusFilter?'on':''}" data-go="${k}">${v}${db.orders.length?` <span class="badge" style="color:var(--o)">${db.orders.length}</span>`:''}</button><button class="plus ${navOpen?'open':''}" data-navtoggle aria-expanded="${navOpen}" aria-label="${navOpen?'إخفاء':'إظهار'} حالات الطلبات">${navOpen?'−':'+'}</button></div>`:`<button class="${k===page?'on':''}" data-go="${k}">${v}${k==='requests'&&pendingCount()?` <span class="badge" style="color:var(--o)">${pendingCount()}</span>`:''}</button>`)+(k==='orders'&&navOpen?STATUS.map(st=>`<button class="sub ${page==='orders'&&statusFilter===st?'on':''}" data-sub="${st}"><span>${st}</span><span class="badge" style="color:var(--o)">${count(st)}</span></button>`).join(''):'')).join('');
 }
 function homePage(){
   const all=db.orders,liveAll=all.filter(o=>o.status!=='ملغي'),T=liveAll.map(totals);
@@ -498,7 +498,8 @@ function render(){
 function lockUi(){document.querySelectorAll('#main [data-edit]').forEach(x=>{const o=find(x.dataset.edit);if(!o||!o.shipOnly)x.style.display='none'});if(page!=='scan')document.querySelectorAll('#main [data-pkgren],#main [data-pkgdel]').forEach(x=>{x.style.display='none'});document.querySelectorAll('#main [data-status],#main [data-set],#main [data-cf],#main [data-f],#main [data-i]').forEach(x=>{x.disabled=true});document.querySelectorAll('#main [data-del],#main [data-neworder],#main [data-editcust],#main [data-setcode],#main [data-forget],#main [data-reqconv],#main [data-reqrej],#main [data-shiponly],#main [data-act=newCust],#main [data-act=allCodes],#main [data-act=import],#main [data-act=assignPkg]').forEach(x=>{x.style.display='none'})}
 function render0(){
   if(role==='staff'&&!MODES[page])page='scan';
-  if(role==='manager'&&(page==='accounts'||page==='audit'))page='home';
+  if(role==='manager'&&(page==='accounts'||page==='audit'||page==='scan'))page='home';
+  if(role==='manager'&&page==='add'&&draft&&draft.shipOnly)draft=null;
   if(role==='scanner'&&page==='add'&&!SHIPNEW())page='orders';
   renderNav();
   const sr0=$('#search'),hd0=document.querySelector('header'),hadFocus=document.activeElement===sr0,selPos=sr0.selectionStart;
@@ -553,6 +554,7 @@ function render0(){
   if(page==='settings')h+=`<div class="card"><h2>أسعار الزبون</h2><div class="grid"><label>أجور الشحن الافتراضية لكل قطعة (د.ع)<input data-set="fee" inputmode="numeric" value="${db.fee}"></label><label>سعر الزبون: الدولار بالليرة التركية (1$ = كم ليرة)<input data-set="usdTry" inputmode="decimal" value="${db.usdTry||''}" placeholder="0"></label><label>سعر الزبون: الدولار بالدينار العراقي (1$ = كم دينار)<input data-set="usdIqd" inputmode="decimal" value="${db.usdIqd||''}" placeholder="0"></label></div></div>
   <div class="card"><h2>أسعاري أنا (التكلفة)</h2><p class="note">تُستخدم لحساب كم يكلفني الطلب فقط، ولا تظهر للزبون.</p><div class="grid"><label>تكلفة الشحن علي لكل طلب (د.ع)<input data-set="costShip" inputmode="numeric" value="${db.costShip||''}" placeholder="0"></label><label>سعري أنا: الدولار بالليرة التركية (1$ = كم ليرة)<input data-set="costTry" inputmode="decimal" value="${db.costTry||''}" placeholder="0"></label><label>سعري أنا: الدولار بالدينار العراقي (1$ = كم دينار)<input data-set="costIqd" inputmode="decimal" value="${db.costIqd||''}" placeholder="0"></label></div></div><div class="card"><h2>النسخ الاحتياطي</h2><div class="actions"><button class="btn" data-act="export">تنزيل نسخة احتياطية</button><button class="btn" data-act="import">استيراد نسخة (من الملف القديم أو من نسخة احتياطية)</button></div><p class="note">البيانات محفوظة على الإنترنت وتظهر لكل الموظفين. الاستيراد يضيف الطلبات ولا يمسح شيئاً، والطلبات الموجودة بنفس الرقم لا تتغير.</p></div>`;
   m.innerHTML=h;
+  if(role==='manager')document.querySelectorAll('#main .card').forEach(c=>{const t=(c.querySelector('h2')||{}).textContent||'';if(t==='الحسابات'||t.startsWith('أسعاري أنا'))c.remove()});
   if(page==='orders'){const sl=$('#searchSlot');if(sl){sl.appendChild(sr0);sr0.style.display='';if(hadFocus){sr0.focus();try{sr0.setSelectionRange(selPos,selPos)}catch(e){}}}}
   else if(hadFocus){sr0.focus()}
 }
@@ -903,7 +905,7 @@ document.addEventListener('click',e=>{
   if(d.stFilter!==undefined){statusFilter=d.stFilter;go('orders')}
   else if(d.navtoggle!==undefined){navOpen=!navOpen;render()}
   else if(d.addtoggle!==undefined){addOpen=!addOpen;render()}
-  else if(d.shiponly!==undefined){draft=blank(true);addOpen=true;go('add')}
+  else if(d.shiponly!==undefined){if(role==='manager')return;draft=blank(true);addOpen=true;go('add')}
   else if(d.view){showItems(find(d.view))}
   else if(d.del){const o=find(d.del);if(!o||locked(o))return;if(confirm('حذف هذا الطلب نهائياً؟'))deleteOrder(o)}
   else if(d.sub!==undefined){statusFilter=d.sub;navOpen=true;go('orders')}
