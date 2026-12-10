@@ -48,7 +48,7 @@ button,input{font-family:inherit}
 .top{background:var(--navy);color:#fff;padding:16px 0 54px;position:relative;overflow:hidden}
 .top::after{content:"";position:absolute;inset:auto -20% -60% -20%;height:70%;background:radial-gradient(closest-side,rgba(242,106,15,.22),transparent);pointer-events:none}
 .brand{display:flex;align-items:center;gap:11px}
-.brand svg{flex:none}
+.brand svg,.brand .logo{flex:none}.brand .logo{width:52px;height:52px;border-radius:12px;object-fit:cover;box-shadow:0 0 0 2px rgba(255,255,255,.18),0 4px 12px rgba(0,0,0,.25)}
 .brand b{display:block;font-size:20px;font-weight:700;letter-spacing:.5px;direction:ltr;text-align:right;line-height:1.1}
 .brand span{font-size:12.5px;color:#aebbd0}
 .top h1{margin:26px 0 8px;font-size:clamp(26px,6.6vw,38px);line-height:1.25;font-weight:700}
@@ -83,6 +83,34 @@ h2{margin:0 0 4px;font-size:20px;font-weight:700}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 
 /* ---------- shop tiles ---------- */
+
+/* ---- بطاقة التسوق (المواقع كخلفية) ---- */
+.shop-hero{position:relative;overflow:hidden;border-radius:22px;background:linear-gradient(135deg,#13233b 0%,#0f1b2d 55%,#1c2a44 100%);color:#fff;margin:6px 0 16px;box-shadow:0 10px 30px rgba(15,27,45,.18)}
+.shop-hero .wall{position:absolute;inset:-30% -20%;display:flex;flex-direction:column;justify-content:center;gap:14px;transform:rotate(-7deg);pointer-events:none;opacity:.95}
+.shop-hero .wall .row{display:flex;gap:14px;width:max-content;animation:wallL 70s linear infinite}
+.shop-hero .wall .row:nth-child(even){animation-name:wallR;animation-duration:85s}
+.shop-hero .wall .chip{display:flex;align-items:center;gap:9px;padding:8px 16px 8px 12px;border-radius:14px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);color:rgba(255,255,255,.85);font-size:15px;font-weight:600;white-space:nowrap;direction:ltr}
+.shop-hero .wall .chip i{width:30px;height:30px;border-radius:9px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;font-style:normal;color:#fff;font-weight:700;font-family:Arial,sans-serif}
+.shop-hero .wall .chip i b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--c)}
+.shop-hero .wall .chip i img{position:relative;z-index:1;width:22px;height:22px;object-fit:contain}
+.shop-hero .wall .chip i.ok b{display:none}
+@keyframes wallL{to{transform:translateX(-50%)}}
+@keyframes wallR{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){.shop-hero .wall .row{animation:none}}
+.shop-hero::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 48%,rgba(15,27,45,.80) 0%,rgba(15,27,45,.58) 50%,rgba(15,27,45,.12) 100%);pointer-events:none}
+.sh-in{position:relative;z-index:2;padding:24px 20px 22px;text-align:center}
+.sh-in{text-shadow:0 1px 8px rgba(8,14,26,.7)}.sh-in h2{margin:10px 0 6px;font-size:clamp(22px,5.6vw,30px);line-height:1.25;font-weight:700}
+.sh-in .sub{margin:0 auto;color:#c6d1e2;font-size:14px;max-width:30em;line-height:1.7}
+.sh-in .count{display:inline-block;font-size:12.5px;font-weight:600;color:#fff;background:rgba(242,106,15,.9);padding:4px 12px;border-radius:999px}
+.paste{display:flex;gap:8px;max-width:520px;margin:16px auto 0}
+.paste input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.95);color:#0f1b2d;padding:0 14px;font-size:15px}
+.paste button{flex:none;height:48px;padding:0 18px;border:0;border-radius:14px;background:var(--o);color:#fff;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit}
+.paste button:hover{filter:brightness(1.08)}
+.pmsg{min-height:20px;margin:8px 0 0;font-size:13px;color:#ffd9bf}
+.steps{list-style:none;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;padding:0}
+.steps li{display:flex;align-items:center;gap:7px;font-size:13px;color:#e4ebf5;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);padding:5px 12px 5px 10px;border-radius:999px}
+.steps li b{width:20px;height:20px;border-radius:50%;background:var(--o);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+@media(max-width:559px){.sh-in{padding:20px 14px 18px}.paste{flex-direction:column}.paste input{flex:none;width:100%}.paste button{width:100%}.steps li{font-size:12px}}
 .sec-h{display:flex;align-items:baseline;justify-content:space-between;margin:4px 2px 12px}
 .sites{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .sites a{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:16px 6px 13px;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;text-align:center;transition:border-color .15s,transform .15s,box-shadow .15s}
@@ -215,7 +243,7 @@ footer .fbrand{display:flex;align-items:center;gap:8px;color:var(--ink);font-siz
 <body>
 <header class="top"><div class="wrap">
   <div class="brand">
-    <svg width="38" height="44" viewBox="0 0 42 48" aria-hidden="true"><path d="M12 14V10a9 9 0 0 1 18 0v4" fill="none" stroke="#f26a0f" stroke-width="3"/><rect x="2" y="13" width="38" height="33" rx="5" fill="#f26a0f"/><path d="M11 33l8-3 8-10 4 1-5 10 6 2-1 3-8-1-5 6-2-1 2-6z" fill="#fff"/></svg>
+    <img class="logo" src="data:image/jpeg;base64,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" width="52" height="52" alt="Fawran Iraq">
     <div><b>FAWRAN IRAQ</b><span>تسوق وشحن من تركيا إلى العراق</span></div>
   </div>
   <h1>اطلب من تركيا، ونوصلها لك</h1>
@@ -249,7 +277,20 @@ footer .fbrand{display:flex;align-items:center;gap:8px;color:var(--ink);font-siz
 
   <!-- ===== shop ===== -->
   <section id="paneOrder">
-    <div class="sec-h"><div><h2>تسوق من المواقع التركية</h2><p class="sub">اختر المتجر، وانسخ رابط المنتج الذي أعجبك، وأرسله لنا.</p></div><span class="count" id="siteCount"></span></div>
+    <div class="shop-hero">
+      <div class="wall" id="wall" aria-hidden="true"></div>
+      <div class="sh-in">
+        <span class="count" id="siteCount"></span>
+        <h2>تسوق من المواقع التركية</h2>
+        <p class="sub">اختر المتجر من الأسفل وانسخ رابط المنتج، ثم الصقه هنا ونرسل لك سعره بالدينار العراقي.</p>
+        <form class="paste" id="pasteForm" novalidate>
+          <input id="pasteLink" type="url" dir="ltr" inputmode="url" autocomplete="off" placeholder="الصق رابط المنتج هنا" aria-label="رابط المنتج">
+          <button type="submit">أرسل للتسعير</button>
+        </form>
+        <p class="pmsg" id="pasteMsg" role="status"></p>
+        <ol class="steps"><li><b>١</b>افتح المتجر</li><li><b>٢</b>انسخ رابط المنتج</li><li><b>٣</b>نرسل لك السعر</li></ol>
+      </div>
+    </div>
     <div class="sites" id="sites"></div>
   </section>
 
@@ -314,6 +355,18 @@ const SITES=[
 ['Hepsiburada','hepsiburada.com','https://www.hepsiburada.com','#ea580c'],['Sephora','sephora.com.tr','https://www.sephora.com.tr','#111827'],['ADL','adl.com.tr','https://www.adl.com.tr','#6d28d9'],['Avva','avva.com.tr','https://www.avva.com.tr','#15803d']];
 $('#sites').innerHTML=SITES.map(([n,d,u,c])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><svg class="ext" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span class="lg" style="--c:${c}"><img src="https://www.google.com/s2/favicons?domain=${esc(d)}&sz=128" data-d="${esc(d)}" referrerpolicy="no-referrer" alt="" width="46" height="46" loading="lazy"><b aria-hidden="true">${esc(n[0])}</b></span>${esc(n)}<small>${esc(d)}</small></a>`).join('');
 
+
+// خلفية المتجر: كل المواقع تتحرك ببطء + مربع لصق رابط المنتج وإرساله لواتساب
+(()=>{const w=$('#wall');if(!w)return;
+  const chip=([n,d,u,c])=>`<span class="chip"><i style="--c:${c}"><b aria-hidden="true">${esc(n[0])}</b><img src="https://www.google.com/s2/favicons?domain=${esc(d)}&sz=64" data-d="${esc(d)}" referrerpolicy="no-referrer" alt="" width="22" height="22"></i>${esc(n)}</span>`;
+  const rows=[0,1,2,3].map(r=>SITES.filter((_,i)=>i%4===r)).filter(r=>r.length);
+  w.innerHTML=rows.map((r,i)=>{const set=r.concat(r.slice(0,Math.max(0,6-r.length)));const h=set.map(chip).join('');return`<div class="row" style="animation-delay:-${i*9}s">${h}${h}</div>`}).join('');
+  w.querySelectorAll('img').forEach(im=>{const ok=()=>{if(im.naturalWidth>16)im.parentElement.classList.add('ok')};im.addEventListener('load',ok);im.addEventListener('error',()=>im.remove());if(im.complete&&im.naturalWidth)ok()});
+  $('#pasteForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#pasteLink').value.trim(),m=$('#pasteMsg');
+    let ok=false;try{const u=new URL(v);ok=/^https?:$/.test(u.protocol)}catch(x){}
+    if(!ok){m.textContent='الصق رابطاً صحيحاً يبدأ بـ https://';return}
+    m.textContent='';window.open('https://wa.me/9647746027700?text='+encodeURIComponent('مرحباً، أريد تسعير هذا المنتج:\n'+v),'_blank','noopener')});
+})();
 $('#yr').textContent=new Date().getFullYear();
 $('#siteCount').textContent=SITES.length+' متجر';
 

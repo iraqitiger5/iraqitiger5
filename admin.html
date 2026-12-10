@@ -119,7 +119,7 @@ body{background:#fff}body>*{display:none!important}body>#labels{display:block!im
 .label{font-family:Cairo,"Segoe UI",Tahoma,Arial,sans-serif;width:70mm;height:99mm;padding:2.2mm;overflow:hidden;color:#000;font-size:9pt;line-height:1.3;break-after:page;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:1.2mm;box-sizing:border-box}
 .label:last-child{break-after:auto}
 .label>*{flex:none}
-.label .hd{display:flex;justify-content:space-between;align-items:center;background:#000;color:#fff;padding:1mm 2.4mm;border-radius:1.2mm;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.label .hd{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;background:#000;color:#fff;padding:1mm 2.4mm;border-radius:1.2mm;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .label .hd .en{font-size:11pt;letter-spacing:.5mm}.label .hd .ar{font-size:9pt}
 .label .cd{text-align:center;border:.45mm solid #000;border-radius:1.2mm;padding:.8mm 0 .6mm}
 .label .cd .cap{font-size:7pt;font-weight:700;letter-spacing:.2mm}
@@ -128,7 +128,7 @@ body{background:#fff}body>*{display:none!important}body>#labels{display:block!im
 .label .cd svg+div{font-size:9pt;font-weight:800;letter-spacing:.8mm;line-height:1.1;margin-top:.8mm}
 .label .to{border:.45mm solid #000;border-radius:1.2mm;padding:1mm 2.4mm}
 .label .to .cap{font-size:6.5pt;font-weight:700;border-bottom:.2mm solid #000;margin-bottom:.5mm;padding-bottom:.2mm}
-.label .to .nm{font-size:12.5pt;font-weight:900;line-height:1.1}
+.label .to .nm{font-size:11.5pt;font-weight:800;line-height:1.15}
 .label .to .ph{font-size:11.5pt;font-weight:800;line-height:1.15;margin-top:.3mm;text-align:right}
 .label .to .ad{font-size:8.5pt;font-weight:600;margin-top:.4mm;line-height:1.2}
 .label .cont{font-size:11pt;font-weight:800;padding:0 1mm}
@@ -897,6 +897,8 @@ function barcode(text){
   v.forEach(n=>[...C128[n]].forEach((d,k)=>{if(k%2===0)bars+=`<rect x="${x}" width="${d}" height="40"/>`;x+=Number(d)}));
   return`<svg viewBox="0 0 ${x+10} 40" preserveAspectRatio="none" shape-rendering="crispEdges">${bars}</svg><div dir="ltr">${text}</div>`;
 }
+// 07700000000 ← 0770 000 0000 (للملصق فقط؛ أي رقم لا يطابق 11 خانة يبقى كما هو)
+const fmtPhone=ph=>{const d=String(ph||'').replace(/[\s\-]/g,'');return /^\d{11}$/.test(d)?d.slice(0,4)+' '+d.slice(4,7)+' '+d.slice(7):String(ph||'')};
 async function printLabels(o){
   try{await Promise.race([Promise.all(['500 9pt Cairo','700 9pt Cairo','800 9pt Cairo','900 9pt Cairo'].map(f=>document.fonts.load(f,'أ0A'))),new Promise(r=>setTimeout(r,2500))])}catch(e){}
   const qty=i=>Math.max(1,Math.floor(num(i.qty)));
@@ -907,7 +909,7 @@ async function printLabels(o){
     return`<div class="itm"><div class="row"><span class="nm">${n+1}) ${esc(i.name||'منتج')}</span>${o.shipOnly?'':`<span class="price">${money(unit*q)}${q>1?`<div class="pu">${money(unit)} × ${q}</div>`:''}</span>`}</div><div class="sub">العدد: ${q} · اللون: ${esc(i.color||'—')} · القياس: ${esc(i.size||'—')}</div></div>`});
   // تاريخ الشحن = يوم تحويل الطلب إلى «في الطريق» (وإن لم يُسجَّل: تاريخ إغلاق شحنته، ثم تاريخ اليوم)
   const pk=db.shipments.find(x=>inPkg(o,x.id)),sentDate=(o.sdates&&o.sdates['في الطريق'])||(pk&&pk.closedDate)||today();
-  const head=first=>(first?`<div class="hd"><span class="en" dir="ltr">FAWRAN IRAQ</span><span class="ar">فوراً العراق</span></div>`:'')+(first?`<div class="cd">${barcode(code(o))}</div><div class="to"><div class="nm">${esc(o.name)}</div><div class="ph" dir="ltr">${esc(o.phone)}</div><div class="ad">${esc(o.gov)} - ${esc(o.address)}</div></div>`:`<div class="cont">${esc(o.name)}</div>`);
+  const head=first=>(first?`<div class="hd"><span class="en" dir="ltr">FAWRAN IRAQ</span><span class="ar">فوراً العراق</span></div>`:'')+(first?`<div class="cd">${barcode(code(o))}</div><div class="to"><div class="nm">${esc(o.name)}</div><div class="ph" dir="ltr">${esc(fmtPhone(o.phone))}</div><div class="ad">${esc(o.gov)} - ${esc(o.address)}</div></div>`:`<div class="cont">${esc(o.name)}</div>`);
   const foot=(last,n=0,N=1)=>`<div class="meta"><div class="mrow"><span>${n===0?`<bdi dir="ltr">${esc(sentDate)}</bdi>`:''}</span><span>${N>1?`ملصق ${n+1}/${N}`:''}</span></div><div class="tot">${last?`<span>الإجمالي</span><b>${money(totals(o).total)}</b>`:'<span>يتبع…</span><span></span>'}</div></div>`;
   const box=$('#labels');
   // نقيس في الصفحة: ندخل المنتجات في الورقة الأولى (مع الباركود) حتى تمتلئ، والباقي في ورقة ثانية بلا باركود
