@@ -446,7 +446,7 @@ function go(p){if(p!=='add')dirtyDraft=false;page=p;if(p==='add'&&!draft)draft=b
 function renderNav(){
   document.title=(pendingCount()?'('+pendingCount()+') ':'')+'Fawran Iraq - لوحة الإدارة';
   const count=st=>db.orders.filter(o=>o.status===st).length;
-  $('#nav').innerHTML=Object.entries(PAGES).filter(([k])=>allowed(k)&&k!=='requests').map(([k,v])=>(k==='add'?`<div class="navrow"><button class="${k===page&&!(draft&&draft.shipOnly)?'on':''}" ${role==='scanner'?'data-addtoggle':'data-go="add"'}>${v}</button><button class="plus ${addOpen?'open':''}" data-addtoggle aria-expanded="${addOpen}" aria-label="${addOpen?'إخفاء':'إظهار'} أنواع الطلب"><span class="chev">&gt;</span></button></div>`+(addOpen&&role!=='manager'?`<button class="sub ${page==='add'&&draft&&draft.shipOnly?'on':''}" data-shiponly><span>شحن فقط</span></button>`:''):k==='orders'?`<div class="navrow"><button class="${k===page&&!statusFilter?'on':''}" data-go="${k}">${v}${db.orders.length?` <span class="badge" style="color:var(--o)">${db.orders.length}</span>`:''}</button><button class="plus ${navOpen?'open':''}" data-navtoggle aria-expanded="${navOpen}" aria-label="${navOpen?'إخفاء':'إظهار'} حالات الطلبات"><span class="chev">&gt;</span></button></div>`:`<button class="${k===page?'on':''}" data-go="${k}">${v}${k==='requests'&&pendingCount()?` <span class="badge" style="color:var(--o)">${pendingCount()}</span>`:''}</button>`)+(k==='orders'&&navOpen?STATUS.map(st=>`<button class="sub ${page==='orders'&&statusFilter===st?'on':''}" data-sub="${st}"><span>${st}</span><span class="badge" style="color:var(--o)">${count(st)}</span></button>`).join(''):'')).join('');
+  $('#nav').innerHTML=Object.entries(PAGES).filter(([k])=>allowed(k)&&k!=='requests').map(([k,v])=>(k==='add'?`<div class="navrow"><button class="${k===page&&!(draft&&draft.shipOnly)?'on':''}" ${role==='scanner'?'data-addtoggle':'data-go="add" data-opens="add"'}>${v}</button></div>`+(addOpen&&role!=='manager'?`<button class="sub ${page==='add'&&draft&&draft.shipOnly?'on':''}" data-shiponly><span>شحن فقط</span></button>`:''):k==='orders'?`<div class="navrow"><button class="${k===page&&!statusFilter?'on':''}" data-go="${k}" data-opens="nav">${v}${db.orders.length?` <span class="badge" style="color:var(--o)">${db.orders.length}</span>`:''}</button></div>`:`<button class="${k===page?'on':''}" data-go="${k}">${v}${k==='requests'&&pendingCount()?` <span class="badge" style="color:var(--o)">${pendingCount()}</span>`:''}</button>`)+(k==='orders'&&navOpen?STATUS.map(st=>`<button class="sub ${page==='orders'&&statusFilter===st?'on':''}" data-sub="${st}"><span>${st}</span><span class="badge" style="color:var(--o)">${count(st)}</span></button>`).join(''):'')).join('');
 }
 function homePage(){
   const all=db.orders,liveAll=all.filter(o=>o.status!=='ملغي'),T=liveAll.map(totals);
@@ -461,6 +461,56 @@ function homePage(){
   h+=`<div class="card"><h2>آخر الطلبات</h2>${rec.length?table(['رقم الطلب','الزبون','الحالة','الإجمالي'],rec.map(o=>`<tr><td><b>${esc(code(o))}</b></td><td>${esc(o.name)}</td><td>${esc(o.status)}</td><td>${money(totals(o).total)}</td></tr>`)):'<p class="note">لا توجد طلبات بعد.</p>'}</div>`;
   return h;
 }
+
+// ---------------- مصاريف الشركة ----------------
+const exp={rows:[],loaded:false,err:'',view:'cur',month:'',img:''};
+function shrinkImg(file,max=1200){return new Promise((ok,no)=>{const fr=new FileReader();fr.onerror=no;fr.onload=()=>{const im=new Image();im.onerror=no;im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.72))};im.src=fr.result};fr.readAsDataURL(file)})}
+const monthKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const prevMonthKey=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return monthKey(d)};
+const expMonth=()=>exp.view==='cur'?monthKey():exp.view==='prev'?prevMonthKey():exp.view==='pick'?exp.month:'';
+const EXP_WHO={ahmet:'أحمد',hasan:'حسن'};
+async function loadExpenses(){
+  if(!sb||(role!=='admin'&&role!=='scanner'))return;
+  const {data,error}=await sb.from('expenses').select('id,spent_on,note,by_who,amount,has_image').order('spent_on',{ascending:false}).order('id',{ascending:false}).limit(2000);
+  exp.err=error?errText(error):'';if(!error){exp.rows=data;exp.loaded=true}
+  paintExp();
+}
+function expListHtml(){
+  if(exp.err)return`<p class="note red">تعذر تحميل المصاريف: ${esc(exp.err)}. نفّذ ملف supabase_update_v12_expenses.sql في Supabase.</p>`;
+  if(!exp.loaded)return'<p class="note">جارٍ التحميل...</p>';
+  const m=expMonth(),list=exp.rows.filter(r=>!m||String(r.spent_on).slice(0,7)===m);
+  const tot=w=>list.filter(r=>!w||r.by_who===w).reduce((t,r)=>t+num(r.amount),0),ro=role!=='admin';
+  const rows=list.map(r=>`<tr><td dir="ltr" style="text-align:right">${esc(String(r.spent_on).slice(0,10))}</td><td>${esc(r.note)||'—'}${r.has_image?` <button type="button" class="btn small gray" data-expimg="${r.id}" title="عرض الصورة" aria-label="عرض الصورة">🖼</button>`:''}</td><td>${esc(EXP_WHO[r.by_who]||r.by_who)}</td><td>${money(num(r.amount))}</td>${ro?'':`<td><button class="btn small gray" data-expdel="${r.id}">حذف</button></td>`}</tr>`);
+  return`<div class="card sums">${sum('مجموع المصاريف',money(tot()),'main')}${sum('صرفها أحمد',money(tot('ahmet')))}${sum('صرفها حسن',money(tot('hasan')))}${sum('عدد العمليات',list.length)}</div>
+  ${list.length?table(['التاريخ','الملاحظات','أضافها','المبلغ',...(ro?[]:[''])],rows):'<p class="note">لا توجد مصاريف في هذه الفترة.</p>'}`;
+}
+function capSumsHtml(){
+  const prof=add0('total')-add0('ship')-db.orders.filter(o=>o.status!=='ملغي').reduce((t,o)=>t+costOf(o),0),cap=num(db.capAhmet)+num(db.capHasan),spent=exp.rows.reduce((t,r)=>t+num(r.amount),0);
+  return sum('رأس مال الشركة',money(cap))+sum('مقدار الربح',money(prof))+sum('مجموع المصاريف',money(spent),'red')+sum('القاصة',money(cap+prof-spent),'main')+(exp.loaded?'':'<span class="note">(المصاريف قيد التحميل...)</span>');
+}
+function paintExp(){const cs=$('#capSums');if(cs)cs.innerHTML=capSumsHtml();const el=$('#expList');if(el)el.innerHTML=expListHtml();document.querySelectorAll('[data-expview]').forEach(b=>b.classList.toggle('on',b.dataset.expview===exp.view));const mi=$('#expMonth');if(mi)mi.style.display=exp.view==='pick'?'':'none'}
+function expensesCard(){
+  const add=role==='admin'?`<div class="grid"><label>التاريخ<input type="date" id="expDate" value="${today()}"></label><label>الملاحظات (على ماذا صُرف)<span style="display:flex;gap:6px;align-items:center"><input id="expNote" placeholder="مثال: أجور نقل" style="flex:1"><button type="button" class="btn" id="expPicBtn" title="إضافة صورة" aria-label="إضافة صورة">📎</button></span><span id="expPicInfo" class="note"></span></label><input type="file" id="expPic" accept="image/*" hidden><label>المبلغ (د.ع)<input id="expAmt" inputmode="numeric" placeholder="0"></label><label>أضافها<select id="expBy"><option value="ahmet">أحمد</option><option value="hasan">حسن</option></select></label></div><p><button class="btn fill" data-expadd>إضافة مصروف</button> <span id="expMsg" class="note red"></span></p>`:'';
+  return`<div class="card"><h2>مصاريف الشركة</h2>${add}<div class="chips2" style="margin:10px 0"><button type="button" class="chip2 ${exp.view==='cur'?'on':''}" data-expview="cur">هذا الشهر</button><button type="button" class="chip2 ${exp.view==='prev'?'on':''}" data-expview="prev">الشهر السابق</button><button type="button" class="chip2 ${exp.view==='pick'?'on':''}" data-expview="pick">اختيار شهر</button><button type="button" class="chip2 ${exp.view==='all'?'on':''}" data-expview="all">الكل</button><input type="month" id="expMonth" value="${esc(exp.month)}" style="width:auto;${exp.view==='pick'?'':'display:none'}"></div><div id="expList">${expListHtml()}</div></div>`;
+}
+document.addEventListener('click',async e=>{
+  if(e.target.closest('#expPicBtn')){if(exp.img){exp.img='';$('#expPicInfo').textContent='';$('#expPicBtn').textContent='📎';return}$('#expPic').click();return}
+  const im=e.target.closest('[data-expimg]');
+  if(im){const {data,error}=await sb.from('expenses').select('image').eq('id',Number(im.dataset.expimg)).single();if(error||!data||!data.image)return alert('تعذر تحميل الصورة.');$('#imgBig').src=data.image;$('#imgDlg').showModal();return}
+  const v=e.target.closest('[data-expview]');
+  if(v){exp.view=v.dataset.expview;if(exp.view==='pick'&&!exp.month)exp.month=monthKey();const mi=$('#expMonth');if(mi)mi.value=exp.month;paintExp();return}
+  if(e.target.closest('[data-expadd]')){
+    if(role!=='admin')return;const msg=$('#expMsg'),amt=num($('#expAmt').value),note=$('#expNote').value.trim(),dt=$('#expDate').value;
+    if(!dt||!note||!(amt>0)){msg.textContent='أدخل التاريخ والملاحظات ومبلغاً أكبر من صفر.';return}
+    msg.textContent='';const {error}=await sb.from('expenses').insert({spent_on:dt,note,amount:amt,by_who:$('#expBy').value,image:exp.img||null});
+    if(error){msg.textContent='تعذر الحفظ: '+errText(error);return}
+    if(dt.slice(0,7)!==expMonth()&&exp.view!=='all'){exp.view='pick';exp.month=dt.slice(0,7)}
+    exp.img='';await loadExpenses();$('#expNote').value='';$('#expAmt').value='';$('#expPicInfo').textContent='';$('#expPicBtn').textContent='📎';return}
+  const d=e.target.closest('[data-expdel]');
+  if(d&&role==='admin'){if(!confirm('حذف هذا المصروف؟'))return;const {error}=await sb.from('expenses').delete().eq('id',Number(d.dataset.expdel));if(error)return alert('تعذر الحذف: '+errText(error));await loadExpenses()}
+});
+document.addEventListener('change',async e=>{if(e.target.id==='expMonth'){exp.month=e.target.value;paintExp()}
+  if(e.target.id==='expPic'){const f=e.target.files[0];e.target.value='';if(!f)return;try{exp.img=await shrinkImg(f);$('#expPicInfo').textContent='تمت إضافة صورة (اضغط 📎 لإزالتها)';$('#expPicBtn').textContent='✕'}catch(x){$('#expPicInfo').textContent='تعذر قراءة الصورة'}}});
 // ---------------- سجل المدراء (من فعل ماذا) ----------------
 const audit={q:'',ent:'',act:'',rows:[],more:false,loading:false,err:'',timer:null,seq:0};
 const AUD_ACT={add:['إضافة','green'],edit:['تعديل','orange'],delete:['حذف','red']},AUD_ENT={order:'طلب',customer:'زبون',settings:'إعدادات / شحنات'};
@@ -557,10 +607,9 @@ function render0(){
     h+=`<div class="card">${table(['الاسم','الهاتف','المحافظة','عدد الطلبات','الإجمالي','مقدار الشحن','التكلفة علي','الربح','المدفوع','المتبقي'],Object.values(c).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.phone)}</td><td>${esc(x.gov)}</td><td>${x.n}</td><td>${money(x.total)}</td><td>${money(x.ship)}</td><td>${money(x.cost)}</td><td>${money(x.total-x.ship-x.cost)}</td><td>${money(x.paid)}</td><td class="red">${money(x.rest)}</td></tr>`))}</div>`;
   }
   if(page==='expenses'){
-    const prof=add0('total')-add0('ship')-db.orders.filter(o=>o.status!=='ملغي').reduce((t,o)=>t+costOf(o),0),cap=num(db.capAhmet)+num(db.capHasan);
     h+=`<div class="card"><h2>رأس المال</h2><div class="grid"><label>المبلغ الذي أضافه أحمد (د.ع)<input data-set="capAhmet" inputmode="numeric" value="${db.capAhmet||''}" placeholder="0"></label><label>المبلغ الذي أضافه حسن (د.ع)<input data-set="capHasan" inputmode="numeric" value="${db.capHasan||''}" placeholder="0"></label></div></div>
-    <div class="card sums">${sum('رأس مال الشركة',money(cap))}${sum('مقدار الربح',money(prof))}${sum('القاصة',money(cap+prof),'main')}</div>
-    <p class="note">رأس مال الشركة = ما أضافه أحمد + ما أضافه حسن. مقدار الربح هو نفسه الموجود في «الحسابات». القاصة = رأس مال الشركة + مقدار الربح.</p>${costReady()?'':'<p class="note red">أدخل «أسعاري أنا» في الإعدادات حتى يُحسب الربح.</p>'}`}
+    <div class="card sums" id="capSums">${capSumsHtml()}</div>
+    <p class="note">رأس مال الشركة = ما أضافه أحمد + ما أضافه حسن. مقدار الربح هو نفسه الموجود في «الحسابات». القاصة = رأس مال الشركة + مقدار الربح − مجموع كل المصاريف المسجلة (بغض النظر عن الشهر المعروض).</p>${costReady()?'':'<p class="note red">أدخل «أسعاري أنا» في الإعدادات حتى يُحسب الربح.</p>'}`+expensesCard();loadExpenses()}
   if(page==='settings')h+=`<div class="card"><h2>أسعار الزبون</h2><div class="grid"><label>أجور الشحن الافتراضية لكل قطعة (د.ع)<input data-set="fee" inputmode="numeric" value="${db.fee}"></label><label>سعر الزبون: الدولار بالليرة التركية (1$ = كم ليرة)<input data-set="usdTry" inputmode="decimal" value="${db.usdTry||''}" placeholder="0"></label><label>سعر الزبون: الدولار بالدينار العراقي (1$ = كم دينار)<input data-set="usdIqd" inputmode="decimal" value="${db.usdIqd||''}" placeholder="0"></label></div></div>
   <div class="card"><h2>أسعاري أنا (التكلفة)</h2><p class="note">تُستخدم لحساب كم يكلفني الطلب فقط، ولا تظهر للزبون.</p><div class="grid"><label>تكلفة الشحن علي لكل طلب (د.ع)<input data-set="costShip" inputmode="numeric" value="${db.costShip||''}" placeholder="0"></label><label>سعري أنا: الدولار بالليرة التركية (1$ = كم ليرة)<input data-set="costTry" inputmode="decimal" value="${db.costTry||''}" placeholder="0"></label><label>سعري أنا: الدولار بالدينار العراقي (1$ = كم دينار)<input data-set="costIqd" inputmode="decimal" value="${db.costIqd||''}" placeholder="0"></label></div></div><div class="card"><h2>النسخ الاحتياطي</h2><div class="actions"><button class="btn" data-act="export">تنزيل نسخة احتياطية</button><button class="btn" data-act="import">استيراد نسخة (من الملف القديم أو من نسخة احتياطية)</button></div><p class="note">البيانات محفوظة على الإنترنت وتظهر لكل الموظفين. الاستيراد يضيف الطلبات ولا يمسح شيئاً، والطلبات الموجودة بنفس الرقم لا تتغير.</p></div>`;
   m.innerHTML=h;
@@ -919,7 +968,7 @@ document.addEventListener('click',e=>{
   else if(d.view){showItems(find(d.view))}
   else if(d.del){const o=find(d.del);if(!o||locked(o))return;if(confirm('حذف هذا الطلب نهائياً؟'))deleteOrder(o)}
   else if(d.sub!==undefined){statusFilter=d.sub;navOpen=true;go('orders')}
-  else if(d.go){if(d.go==='orders')statusFilter='';if(d.go==='add'&&(draft?.id||draft?.shipOnly))draft=null;go(d.go)}
+  else if(d.go){if(d.opens==='nav')navOpen=(page==='orders'&&!statusFilter)?!navOpen:true;if(d.opens==='add')addOpen=(page==='add'&&!(draft&&draft.shipOnly))?!addOpen:true;if(d.go==='orders')statusFilter='';if(d.go==='add'&&(draft?.id||draft?.shipOnly))draft=null;go(d.go)}
   else if(d.edit){const o=find(d.edit);if(!o||locked(o))return;editOrder(o)}
   else if(d.send)whatsapp(find(d.send));
   else if(d.print){if(!locked(find(d.print)))printLabels(find(d.print))}
