@@ -41,7 +41,7 @@ header input{max-width:520px}
 nav{width:180px;flex:none;display:flex;flex-direction:column;gap:6px}
 nav button{border:0;background:#fff;text-align:right;padding:13px 16px;border-radius:8px;font-weight:600}
 nav button.sub{padding:8px 16px 8px 8px;margin-inline-start:14px;font-size:13px;font-weight:500;display:flex;justify-content:space-between;gap:6px}
-nav .navrow{display:flex;gap:6px}nav .navrow>button:first-child{flex:1}nav button.plus{width:42px;padding:0;text-align:center;font-size:20px;font-weight:700;color:var(--o)}nav button.plus.open{background:var(--ol)}
+nav .navrow{display:flex;gap:6px}nav .navrow>button:first-child{flex:1}nav button.plus{width:42px;padding:0;text-align:center;font-size:20px;font-weight:700;color:var(--o)}nav button.plus.open{background:var(--ol)}nav button.plus .chev{display:inline-block;transition:transform .15s}nav button.plus.open .chev{transform:rotate(90deg)}
 nav button.on{background:var(--o);color:#fff}
 main{flex:1;min-width:0}
 h1{font-size:22px;background:var(--o);color:#fff;border-radius:10px;padding:10px 22px;margin:0 0 12px;width:fit-content}
@@ -169,6 +169,7 @@ body:not(.in) .wrap,body:not(.in) #search,body:not(.in) .who{display:none}
   <main id="main"></main>
 </div>
 <div id="labels"></div>
+<dialog id="imgDlg" style="max-width:96vw;max-height:96vh;width:auto;border:0;border-radius:12px;padding:8px;background:#fff;text-align:center"><img id="imgBig" alt="" referrerpolicy="no-referrer" style="display:block;max-width:90vw;max-height:84vh;object-fit:contain;margin:0 auto;border-radius:8px;cursor:zoom-out"><button class="btn" id="imgClose" style="margin-top:8px">إغلاق</button></dialog>
 <dialog id="itemsDlg" style="max-width:640px;width:92%;border:1px solid #ddd;border-radius:12px;padding:16px"><div id="itemsBody"></div><p style="text-align:center"><button class="btn" id="itemsClose">إغلاق</button></p></dialog>
 <input type="file" id="picFile" accept="image/*" hidden>
 <input type="file" id="jsonFile" accept=".json" hidden>
@@ -178,14 +179,14 @@ body:not(.in) .wrap,body:not(.in) #search,body:not(.in) .who{display:none}
 const CFG=window.FAWRAN_CONFIG||{};
 const STATUS=['تم الشراء','في الطريق','وصل العراق','تم التسليم','ملغي'];
 const GOV=['بغداد','البصرة','نينوى','أربيل','كركوك','السليمانية','دهوك','النجف','كربلاء','بابل','الأنبار','ديالى','صلاح الدين','واسط','القادسية','ميسان','ذي قار','المثنى','حلبجة'];
-const PAGES={home:'الرئيسية',requests:'طلبات الزبائن',orders:'الطلبات',add:'+ إضافة طلب',customers:'الزبائن',accounts:'الحسابات',audit:'سجل المدراء',scan:'استلام في تركيا',receive:'استلام في العراق',settings:'الإعدادات'};
-const DEFAULTS={fee:10000,usdTry:0,usdIqd:0,costTry:0,costIqd:0,costShip:0};
+const PAGES={home:'الرئيسية',requests:'طلبات الزبائن',orders:'الطلبات',add:'+ إضافة طلب',customers:'الزبائن',accounts:'الحسابات',expenses:'المصاريف',audit:'سجل المدراء',scan:'استلام في تركيا',receive:'استلام في العراق',settings:'الإعدادات'};
+const DEFAULTS={fee:10000,usdTry:0,usdIqd:0,costTry:0,costIqd:0,costShip:0,capAhmet:0,capHasan:0};
 let db={orders:[],customers:[],shipments:[],nextPkg:1,...DEFAULTS};
 let requests=[],role=null,sb=null,dirtyDraft=false;
 addEventListener('beforeunload',e=>{if(dirtyDraft&&typeof draft!=='undefined'&&draft){e.preventDefault();e.returnValue=''}});
 const snap=new Map();let snapC=new Map(),snapS='';
 const isAdm=()=>role==='admin'||role==='manager';   // مدير كامل أو «مدير بدون الحسابات وسجل المدراء»
-const allowed=k=>role==='admin'||role==='scanner'||(role==='manager'?(k!=='accounts'&&k!=='audit'&&k!=='scan'):(k==='scan'||k==='receive'));
+const allowed=k=>role==='admin'||role==='scanner'||(role==='manager'?(k!=='accounts'&&k!=='expenses'&&k!=='audit'&&k!=='scan'):(k==='scan'||k==='receive'));
 const RO=()=>role==='scanner';   // موظف المسح: يرى كل شيء ولا يعدّل (عدا المسح وفتح/إغلاق الشحنات)
 const SHIPNEW=()=>role==='scanner'&&page==='add'&&!!draft&&!!draft.shipOnly;   // موظف المسح يستطيع إنشاء طلب «شحن فقط» جديد فقط
 const RO_ACTS=['newCust','saveCust','allCodes','import','addItem','save','saveSend','assignPkg','cancel'];
@@ -274,6 +275,7 @@ function totals(o){
   return{goods,ship,total,paid,rest,pay};
 }
 // admin cost: TRY -> USD -> IQD with the admin's own rates, plus the admin's shipping cost
+const add0=k=>db.orders.filter(o=>o.status!=='ملغي').map(totals).reduce((t,x)=>t+x[k],0);
 const costReady=()=>num(db.costTry)>0&&num(db.costIqd)>0;
 function calcCost(o){
   const goods=o.shipOnly?0:o.items.reduce((s,i)=>i.cancelled?s:s+(num(i.try)/num(db.costTry))*num(db.costIqd)*Math.max(1,num(i.qty)),0);
@@ -362,7 +364,7 @@ async function loadAll(){
   await loadRequests();
 }
 let busyPoll=false,shipChanged=false;
-const editing=()=>page==='add'||page==='settings'||!!MODES[page]||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
+const editing=()=>page==='add'||page==='settings'||page==='expenses'||!!MODES[page]||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
 async function poll(){
   if(!canData()||pending||busyPoll||document.hidden)return;
   busyPoll=true;
@@ -395,8 +397,9 @@ const pkgOf=o=>db.shipments.find(x=>inPkg(o,x.id));
 function pkgStats(list){const live=list.filter(o=>o.status!=='ملغي');const total=live.reduce((s,o)=>s+totals(o).total,0),cost=live.reduce((s,o)=>s+costOf(o),0),ship=live.reduce((s,o)=>s+totals(o).ship,0);return{n:list.length,total,ship,cost,profit:total-ship-cost}}
 const activePkg=()=>db.shipments.find(x=>x.closed===false);
 function pkgTable(noActions=false){
-  const rowsP=db.shipments.slice().reverse().map(x=>{const st=pkgStats(db.orders.filter(o=>inPkg(o,x.id)));return`<tr><td><b>${esc(x.name)}</b> ${x.closed===false?'<span class="badge" style="color:var(--o)">مفتوحة</span>':x.rcvOpen?'<span class="badge" style="color:var(--o)">استلام العراق جارٍ</span>':x.received?'<span class="badge">وصلت العراق</span>':'<span class="badge">في الطريق</span>'}</td><td dir="ltr" style="text-align:right">${esc(x.date)}</td><td>${st.n}</td><td>${money(st.total)}</td><td>${money(st.cost)}</td><td>${money(st.profit)}</td>${noActions?'':`<td style="white-space:nowrap"><button class="btn small" data-pkgren="${x.id}">إعادة تسمية</button> <button class="btn small gray" data-pkgdel="${x.id}">حذف</button></td>`}</tr>`});
-  return`<div class="card"><h2>📦 الشحنات</h2>${table(['الشحنة','التاريخ','عدد الطلبات','الإجمالي','التكلفة علي','الربح',...(noActions?[]:['إجراءات'])],rowsP)}</div>`;
+  const hideCP=noActions&&role==='manager';   // «مدير مساعد»: بدون عمودَي التكلفة والربح في استلام العراق
+  const rowsP=db.shipments.slice().reverse().map(x=>{const st=pkgStats(db.orders.filter(o=>inPkg(o,x.id)));return`<tr><td><b>${esc(x.name)}</b> ${x.closed===false?'<span class="badge" style="color:var(--o)">مفتوحة</span>':x.rcvOpen?'<span class="badge" style="color:var(--o)">استلام العراق جارٍ</span>':x.received?'<span class="badge">وصلت العراق</span>':'<span class="badge">في الطريق</span>'}</td><td dir="ltr" style="text-align:right">${esc(x.date)}</td><td>${st.n}</td><td>${money(st.total)}</td>${hideCP?'':`<td>${money(st.cost)}</td><td>${money(st.profit)}</td>`}${noActions?'':`<td style="white-space:nowrap"><button class="btn small" data-pkgren="${x.id}">إعادة تسمية</button> <button class="btn small gray" data-pkgdel="${x.id}">حذف</button></td>`}</tr>`});
+  return`<div class="card"><h2>📦 الشحنات</h2>${table(['الشحنة','التاريخ','عدد الطلبات','الإجمالي',...(hideCP?[]:['التكلفة علي','الربح']),...(noActions?[]:['إجراءات'])],rowsP)}</div>`;
 }
 const daysSince=d=>{const a=new Date(String(d||'').slice(0,10)+'T00:00:00'),b=new Date(today()+'T00:00:00');return isNaN(a)?0:Math.round((b-a)/864e5)};
 const isLate=o=>o.status==='تم الشراء'&&daysSince(o.date)>7;
@@ -413,7 +416,7 @@ async function showItems(o){
   if(!o)return;viewId=o.id;
   let imgs=[];try{const {data}=await sb.from('orders').select('images').eq('id',o.id).single();imgs=(data&&data.images)||[]}catch(e){}
   const rows=o.items.map((i,n)=>{const q=Math.max(1,num(i.qty)),u=safeUrl(i.url),im=safeImg(imgs[n]);
-    return`<tr><td>${n+1}</td><td>${im?`<img src="${im}" alt="" referrerpolicy="no-referrer" style="width:60px;height:60px;object-fit:cover;border-radius:8px">`:'—'}</td><td><b>${esc(i.name)||'—'}</b>${i.cancelled?' <span class="badge">ملغي من الموقع</span>':''}<br>`+
+    return`<tr><td>${n+1}</td><td>${im?`<img src="${im}" alt="" referrerpolicy="no-referrer" data-zoom="1" title="اضغط للتكبير" style="width:60px;height:60px;object-fit:cover;border-radius:8px;cursor:zoom-in">`:'—'}</td><td><b>${esc(i.name)||'—'}</b>${i.cancelled?' <span class="badge">ملغي من الموقع</span>':''}<br>`+
     `<span class="note">اللون: ${esc(i.color)||'—'} · القياس: ${esc(i.size)||'—'} · الكمية: ${q}</span>`+
     `${o.shipOnly?'':'<br>السعر: '+money(num(i.iqd))+(num(i.try)?' <span class="note">('+num(i.try)+' TL)</span>':'')+(q>1?' — المجموع: '+money(num(i.iqd)*q):'')}`+
     `${num(i.ship)?'<br>أجور الشحن: '+money(num(i.ship))+(q>1?' للقطعة — المجموع: '+money(num(i.ship)*q):''):''}`+
@@ -423,7 +426,9 @@ async function showItems(o){
   $('#itemsBody').innerHTML=`<h2>تفاصيل الطلب ${esc(code(o))} — ${esc(o.name)}</h2>${table(['#','الصورة','المنتج','تم الاستلام'],rows)}<p><b>الإجمالي الكلي: ${money(t.total)}</b></p>`;
   if(!$('#itemsDlg').open)$('#itemsDlg').showModal();
 }
-document.addEventListener('click',e=>{if(e.target.id==='itemsClose')$('#itemsDlg').close()});
+document.addEventListener('click',e=>{if(e.target.id==='itemsClose')$('#itemsDlg').close();
+  if(e.target.dataset&&e.target.dataset.zoom&&e.target.closest('#itemsBody')){$('#imgBig').src=e.target.src;$('#imgDlg').showModal()}
+  else if(e.target.id==='imgBig'||e.target.id==='imgClose'||e.target.id==='imgDlg')$('#imgDlg').close()});
 document.addEventListener('change',e=>{
   const c=e.target.closest('[data-recv]');if(!c)return;
   const o=find(viewId),i=o&&o.items[Number(c.dataset.recv)];if(!i)return;
@@ -441,7 +446,7 @@ function go(p){if(p!=='add')dirtyDraft=false;page=p;if(p==='add'&&!draft)draft=b
 function renderNav(){
   document.title=(pendingCount()?'('+pendingCount()+') ':'')+'Fawran Iraq - لوحة الإدارة';
   const count=st=>db.orders.filter(o=>o.status===st).length;
-  $('#nav').innerHTML=Object.entries(PAGES).filter(([k])=>allowed(k)&&k!=='requests').map(([k,v])=>(k==='add'?`<div class="navrow"><button class="${k===page&&!(draft&&draft.shipOnly)?'on':''}" ${role==='scanner'?'data-addtoggle':'data-go="add"'}>${v}</button><button class="plus ${addOpen?'open':''}" data-addtoggle aria-expanded="${addOpen}" aria-label="${addOpen?'إخفاء':'إظهار'} أنواع الطلب">${addOpen?'−':'+'}</button></div>`+(addOpen&&role!=='manager'?`<button class="sub ${page==='add'&&draft&&draft.shipOnly?'on':''}" data-shiponly><span>شحن فقط</span></button>`:''):k==='orders'?`<div class="navrow"><button class="${k===page&&!statusFilter?'on':''}" data-go="${k}">${v}${db.orders.length?` <span class="badge" style="color:var(--o)">${db.orders.length}</span>`:''}</button><button class="plus ${navOpen?'open':''}" data-navtoggle aria-expanded="${navOpen}" aria-label="${navOpen?'إخفاء':'إظهار'} حالات الطلبات">${navOpen?'−':'+'}</button></div>`:`<button class="${k===page?'on':''}" data-go="${k}">${v}${k==='requests'&&pendingCount()?` <span class="badge" style="color:var(--o)">${pendingCount()}</span>`:''}</button>`)+(k==='orders'&&navOpen?STATUS.map(st=>`<button class="sub ${page==='orders'&&statusFilter===st?'on':''}" data-sub="${st}"><span>${st}</span><span class="badge" style="color:var(--o)">${count(st)}</span></button>`).join(''):'')).join('');
+  $('#nav').innerHTML=Object.entries(PAGES).filter(([k])=>allowed(k)&&k!=='requests').map(([k,v])=>(k==='add'?`<div class="navrow"><button class="${k===page&&!(draft&&draft.shipOnly)?'on':''}" ${role==='scanner'?'data-addtoggle':'data-go="add"'}>${v}</button><button class="plus ${addOpen?'open':''}" data-addtoggle aria-expanded="${addOpen}" aria-label="${addOpen?'إخفاء':'إظهار'} أنواع الطلب"><span class="chev">&gt;</span></button></div>`+(addOpen&&role!=='manager'?`<button class="sub ${page==='add'&&draft&&draft.shipOnly?'on':''}" data-shiponly><span>شحن فقط</span></button>`:''):k==='orders'?`<div class="navrow"><button class="${k===page&&!statusFilter?'on':''}" data-go="${k}">${v}${db.orders.length?` <span class="badge" style="color:var(--o)">${db.orders.length}</span>`:''}</button><button class="plus ${navOpen?'open':''}" data-navtoggle aria-expanded="${navOpen}" aria-label="${navOpen?'إخفاء':'إظهار'} حالات الطلبات"><span class="chev">&gt;</span></button></div>`:`<button class="${k===page?'on':''}" data-go="${k}">${v}${k==='requests'&&pendingCount()?` <span class="badge" style="color:var(--o)">${pendingCount()}</span>`:''}</button>`)+(k==='orders'&&navOpen?STATUS.map(st=>`<button class="sub ${page==='orders'&&statusFilter===st?'on':''}" data-sub="${st}"><span>${st}</span><span class="badge" style="color:var(--o)">${count(st)}</span></button>`).join(''):'')).join('');
 }
 function homePage(){
   const all=db.orders,liveAll=all.filter(o=>o.status!=='ملغي'),T=liveAll.map(totals);
@@ -498,7 +503,7 @@ function render(){
 function lockUi(){document.querySelectorAll('#main [data-edit]').forEach(x=>{const o=find(x.dataset.edit);if(!o||!o.shipOnly)x.style.display='none'});if(page!=='scan')document.querySelectorAll('#main [data-pkgren],#main [data-pkgdel]').forEach(x=>{x.style.display='none'});document.querySelectorAll('#main [data-status],#main [data-set],#main [data-cf],#main [data-f],#main [data-i]').forEach(x=>{x.disabled=true});document.querySelectorAll('#main [data-del],#main [data-neworder],#main [data-editcust],#main [data-setcode],#main [data-forget],#main [data-reqconv],#main [data-reqrej],#main [data-shiponly],#main [data-act=newCust],#main [data-act=allCodes],#main [data-act=import],#main [data-act=assignPkg]').forEach(x=>{x.style.display='none'})}
 function render0(){
   if(role==='staff'&&!MODES[page])page='scan';
-  if(role==='manager'&&(page==='accounts'||page==='audit'||page==='scan'))page='home';
+  if(role==='manager'&&(page==='accounts'||page==='expenses'||page==='audit'||page==='scan'))page='home';
   if(role==='manager'&&page==='add'&&draft&&draft.shipOnly)draft=null;
   if(role==='scanner'&&page==='add'&&!SHIPNEW())page='orders';
   renderNav();
@@ -551,6 +556,11 @@ function render0(){
     const c={};live.forEach(o=>{const x=c[o.phone]??={name:o.name,phone:o.phone,gov:o.gov,n:0,total:0,paid:0,rest:0,cost:0,ship:0};const t=totals(o);x.cost+=costOf(o);x.ship+=t.ship;x.n++;x.total+=t.total;x.paid+=t.paid;x.rest+=t.rest});
     h+=`<div class="card">${table(['الاسم','الهاتف','المحافظة','عدد الطلبات','الإجمالي','مقدار الشحن','التكلفة علي','الربح','المدفوع','المتبقي'],Object.values(c).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.phone)}</td><td>${esc(x.gov)}</td><td>${x.n}</td><td>${money(x.total)}</td><td>${money(x.ship)}</td><td>${money(x.cost)}</td><td>${money(x.total-x.ship-x.cost)}</td><td>${money(x.paid)}</td><td class="red">${money(x.rest)}</td></tr>`))}</div>`;
   }
+  if(page==='expenses'){
+    const prof=add0('total')-add0('ship')-db.orders.filter(o=>o.status!=='ملغي').reduce((t,o)=>t+costOf(o),0),cap=num(db.capAhmet)+num(db.capHasan);
+    h+=`<div class="card"><h2>رأس المال</h2><div class="grid"><label>المبلغ الذي أضافه أحمد (د.ع)<input data-set="capAhmet" inputmode="numeric" value="${db.capAhmet||''}" placeholder="0"></label><label>المبلغ الذي أضافه حسن (د.ع)<input data-set="capHasan" inputmode="numeric" value="${db.capHasan||''}" placeholder="0"></label></div></div>
+    <div class="card sums">${sum('رأس مال الشركة',money(cap))}${sum('مقدار الربح',money(prof))}${sum('القاصة',money(cap+prof),'main')}</div>
+    <p class="note">رأس مال الشركة = ما أضافه أحمد + ما أضافه حسن. مقدار الربح هو نفسه الموجود في «الحسابات». القاصة = رأس مال الشركة + مقدار الربح.</p>${costReady()?'':'<p class="note red">أدخل «أسعاري أنا» في الإعدادات حتى يُحسب الربح.</p>'}`}
   if(page==='settings')h+=`<div class="card"><h2>أسعار الزبون</h2><div class="grid"><label>أجور الشحن الافتراضية لكل قطعة (د.ع)<input data-set="fee" inputmode="numeric" value="${db.fee}"></label><label>سعر الزبون: الدولار بالليرة التركية (1$ = كم ليرة)<input data-set="usdTry" inputmode="decimal" value="${db.usdTry||''}" placeholder="0"></label><label>سعر الزبون: الدولار بالدينار العراقي (1$ = كم دينار)<input data-set="usdIqd" inputmode="decimal" value="${db.usdIqd||''}" placeholder="0"></label></div></div>
   <div class="card"><h2>أسعاري أنا (التكلفة)</h2><p class="note">تُستخدم لحساب كم يكلفني الطلب فقط، ولا تظهر للزبون.</p><div class="grid"><label>تكلفة الشحن علي لكل طلب (د.ع)<input data-set="costShip" inputmode="numeric" value="${db.costShip||''}" placeholder="0"></label><label>سعري أنا: الدولار بالليرة التركية (1$ = كم ليرة)<input data-set="costTry" inputmode="decimal" value="${db.costTry||''}" placeholder="0"></label><label>سعري أنا: الدولار بالدينار العراقي (1$ = كم دينار)<input data-set="costIqd" inputmode="decimal" value="${db.costIqd||''}" placeholder="0"></label></div></div><div class="card"><h2>النسخ الاحتياطي</h2><div class="actions"><button class="btn" data-act="export">تنزيل نسخة احتياطية</button><button class="btn" data-act="import">استيراد نسخة (من الملف القديم أو من نسخة احتياطية)</button></div><p class="note">البيانات محفوظة على الإنترنت وتظهر لكل الموظفين. الاستيراد يضيف الطلبات ولا يمسح شيئاً، والطلبات الموجودة بنفس الرقم لا تتغير.</p></div>`;
   m.innerHTML=h;
@@ -976,7 +986,7 @@ document.addEventListener('change',e=>{
   const d=e.target.dataset;
   if(d.status){setStatus(find(d.status),e.target.value);save();render()}
   else if(d.set){
-    db[d.set]=num(e.target.value);save();
+    db[d.set]=num(e.target.value);save();if(page==='expenses')render();
     if(draft&&!draft.id&&num(db.usdTry)&&num(db.usdIqd))draft.items.forEach(i=>{if(num(i.try))i.iqd=toIqd(i.try)});
   }
   else if(d.k==='url'){render();autoImage(Number(d.i))}
@@ -1090,7 +1100,7 @@ $('#jsonFile').addEventListener('change',async e=>{
     const {error:be}=await sb.rpc('bump_order_sequence');if(be)throw be;
     const cs=(Array.isArray(s.customers)?s.customers:[]).filter(c=>c&&c.phone).map(c=>({phone_key:phoneKey(c.phone),data:mkCust(c,c.code)})).filter(c=>c.phone_key);
     if(cs.length){const {error}=await sb.from('customers').upsert(cs,{onConflict:'phone_key',ignoreDuplicates:true});if(error)throw error}
-    {const d=useRates?Object.fromEntries(Object.keys(DEFAULTS).map(k=>[k,num(s[k])])):settingsObj();
+    {const d=useRates?{...settingsObj(),...Object.fromEntries(Object.keys(DEFAULTS).filter(k=>!/^cap/.test(k)).map(k=>[k,num(s[k])]))}:settingsObj();
      d.shipments=adopt?s.shipments:db.shipments;d.nextPkg=adopt?Math.max(1,num(s.nextPkg),...s.shipments.map(x=>x.id+1)):db.nextPkg;
      const {error}=await sb.from('settings').upsert({id:1,data:d});if(error)throw error}
     await loadAll();render();
