@@ -186,7 +186,7 @@ addEventListener('beforeunload',e=>{if(dirtyDraft&&typeof draft!=='undefined'&&d
 const snap=new Map();let snapC=new Map(),snapS='';
 const allowed=k=>role==='admin'||role==='scanner'||k==='scan'||k==='receive';
 const RO=()=>role==='scanner';   // موظف المسح: يرى كل شيء ولا يعدّل (عدا المسح وفتح/إغلاق الشحنات)
-const SHIPNEW=()=>role==='scanner'&&page==='add'&&!!draft&&!!draft.shipOnly&&!draft.id;   // موظف المسح يستطيع إنشاء طلب «شحن فقط» جديد فقط
+const SHIPNEW=()=>role==='scanner'&&page==='add'&&!!draft&&!!draft.shipOnly;   // موظف المسح يستطيع إنشاء طلب «شحن فقط» جديد فقط
 const RO_ACTS=['newCust','saveCust','allCodes','import','addItem','save','saveSend','assignPkg','cancel'];
 const canData=()=>role==='admin'||role==='scanner';   // مدير، أو موظف مسح (يرى الطلبات ويفتح/يغلق الشحنات فقط)
 const pendingCount=()=>requests.filter(r=>r.status==='pending').length;
@@ -494,7 +494,7 @@ function auditPage(){
 function render(){
   try{return render0()}finally{if(RO()&&!SHIPNEW())lockUi()}
 }
-function lockUi(){if(page!=='scan')document.querySelectorAll('#main [data-pkgren],#main [data-pkgdel]').forEach(x=>{x.style.display='none'});document.querySelectorAll('#main [data-status],#main [data-set],#main [data-cf],#main [data-f],#main [data-i]').forEach(x=>{x.disabled=true});document.querySelectorAll('#main [data-del],#main [data-edit],#main [data-neworder],#main [data-editcust],#main [data-setcode],#main [data-forget],#main [data-reqconv],#main [data-reqrej],#main [data-shiponly],#main [data-act=newCust],#main [data-act=allCodes],#main [data-act=import],#main [data-act=assignPkg]').forEach(x=>{x.style.display='none'})}
+function lockUi(){document.querySelectorAll('#main [data-edit]').forEach(x=>{const o=find(x.dataset.edit);if(!o||!o.shipOnly)x.style.display='none'});if(page!=='scan')document.querySelectorAll('#main [data-pkgren],#main [data-pkgdel]').forEach(x=>{x.style.display='none'});document.querySelectorAll('#main [data-status],#main [data-set],#main [data-cf],#main [data-f],#main [data-i]').forEach(x=>{x.disabled=true});document.querySelectorAll('#main [data-del],#main [data-neworder],#main [data-editcust],#main [data-setcode],#main [data-forget],#main [data-reqconv],#main [data-reqrej],#main [data-shiponly],#main [data-act=newCust],#main [data-act=allCodes],#main [data-act=import],#main [data-act=assignPkg]').forEach(x=>{x.style.display='none'})}
 function render0(){
   if(role==='staff'&&!MODES[page])page='scan';
   if(role==='scanner'&&page==='add'&&!SHIPNEW())page='orders';
@@ -889,7 +889,7 @@ document.addEventListener('click',e=>{
   if(!RO()||SHIPNEW())return;
   const el=e.target.closest('[data-del],[data-edit],[data-neworder],[data-shiponly],[data-reqconv],[data-reqrej],[data-editcust],[data-setcode],[data-gen],[data-forget],[data-pkgren],[data-pkgdel],[data-cx],[data-rm],[data-pic],[data-act]');
   if(!el)return;const d=el.dataset;
-  if(d.del||d.edit||d.neworder!==undefined||d.reqconv||d.reqrej||d.editcust!==undefined||d.setcode!==undefined||d.gen||d.forget!==undefined||(page!=='scan'&&(d.pkgren||d.pkgdel))||d.cx!==undefined||d.rm||d.pic||(d.act&&RO_ACTS.includes(d.act))){e.preventDefault();e.stopImmediatePropagation()}
+  if(d.del||(d.edit&&!(find(d.edit)||{}).shipOnly)||d.neworder!==undefined||d.reqconv||d.reqrej||d.editcust!==undefined||d.setcode!==undefined||d.gen||d.forget!==undefined||(page!=='scan'&&(d.pkgren||d.pkgdel))||d.cx!==undefined||d.rm||d.pic||(d.act&&RO_ACTS.includes(d.act))){e.preventDefault();e.stopImmediatePropagation()}
 },true);
 ['change','input'].forEach(ev=>document.addEventListener(ev,e=>{
   if(!RO()||SHIPNEW())return;const d=e.target.dataset||{};

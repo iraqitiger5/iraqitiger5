@@ -21,3 +21,8 @@ create policy audit_scanner_read on public.audit_log for select to authenticated
 -- v9: موظف المسح يستطيع إنشاء طلب «شحن فقط» جديد فقط (بدون تعديل أو حذف)
 create policy orders_scanner_insert_shiponly on public.orders for insert to authenticated
   with check (public.is_scanner() and (data->>'shipOnly')='true' and status='تم الشراء');
+
+-- v10: موظف المسح يعدّل طلبات «شحن فقط» (ما دامت بحالة تم الشراء)
+create policy orders_scanner_update_shiponly on public.orders for update to authenticated
+  using (public.is_scanner() and (data->>'shipOnly')='true' and status='تم الشراء')
+  with check (public.is_scanner() and (data->>'shipOnly')='true' and status='تم الشراء');
