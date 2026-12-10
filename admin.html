@@ -184,11 +184,12 @@ let db={orders:[],customers:[],shipments:[],nextPkg:1,...DEFAULTS};
 let requests=[],role=null,sb=null,dirtyDraft=false;
 addEventListener('beforeunload',e=>{if(dirtyDraft&&typeof draft!=='undefined'&&draft){e.preventDefault();e.returnValue=''}});
 const snap=new Map();let snapC=new Map(),snapS='';
-const allowed=k=>role==='admin'||role==='scanner'||k==='scan'||k==='receive';
+const isAdm=()=>role==='admin'||role==='manager';   // مدير كامل أو «مدير بدون الحسابات وسجل المدراء»
+const allowed=k=>role==='admin'||(role==='manager'&&k!=='accounts'&&k!=='audit')||role==='scanner'||k==='scan'||k==='receive';
 const RO=()=>role==='scanner';   // موظف المسح: يرى كل شيء ولا يعدّل (عدا المسح وفتح/إغلاق الشحنات)
 const SHIPNEW=()=>role==='scanner'&&page==='add'&&!!draft&&!!draft.shipOnly;   // موظف المسح يستطيع إنشاء طلب «شحن فقط» جديد فقط
 const RO_ACTS=['newCust','saveCust','allCodes','import','addItem','save','saveSend','assignPkg','cancel'];
-const canData=()=>role==='admin'||role==='scanner';   // مدير، أو موظف مسح (يرى الطلبات ويفتح/يغلق الشحنات فقط)
+const canData=()=>isAdm()||role==='scanner';   // مدير، أو موظف مسح (يرى الطلبات ويفتح/يغلق الشحنات فقط)
 const pendingCount=()=>requests.filter(r=>r.status==='pending').length;
 const settingsObj=()=>Object.fromEntries(Object.keys(DEFAULTS).map(k=>[k,num(db[k])]));
 const settingsData=()=>({...settingsObj(),shipments:db.shipments,nextPkg:db.nextPkg});
@@ -343,7 +344,7 @@ function ingest(rows){
   return changed;
 }
 async function loadRequests(){
-  if(!canData()){requests=[];return}
+  if(!isAdm()&&role!=='scanner'){requests=[];return}
   const {data,error}=await sb.from('requests').select('*').order('id',{ascending:false}).limit(300);
   if(error)throw error;requests=data;
 }
@@ -497,11 +498,12 @@ function render(){
 function lockUi(){document.querySelectorAll('#main [data-edit]').forEach(x=>{const o=find(x.dataset.edit);if(!o||!o.shipOnly)x.style.display='none'});if(page!=='scan')document.querySelectorAll('#main [data-pkgren],#main [data-pkgdel]').forEach(x=>{x.style.display='none'});document.querySelectorAll('#main [data-status],#main [data-set],#main [data-cf],#main [data-f],#main [data-i]').forEach(x=>{x.disabled=true});document.querySelectorAll('#main [data-del],#main [data-neworder],#main [data-editcust],#main [data-setcode],#main [data-forget],#main [data-reqconv],#main [data-reqrej],#main [data-shiponly],#main [data-act=newCust],#main [data-act=allCodes],#main [data-act=import],#main [data-act=assignPkg]').forEach(x=>{x.style.display='none'})}
 function render0(){
   if(role==='staff'&&!MODES[page])page='scan';
+  if(role==='manager'&&(page==='accounts'||page==='audit'))page='home';
   if(role==='scanner'&&page==='add'&&!SHIPNEW())page='orders';
   renderNav();
   const sr0=$('#search'),hd0=document.querySelector('header'),hadFocus=document.activeElement===sr0,selPos=sr0.selectionStart;
   if(sr0.parentElement!==hd0)hd0.insertBefore(sr0,$('#hello'));   // يرجع للأعلى قبل إعادة رسم الصفحة
-  if(role==='admin'||role==='scanner'){const sr=$('#search'),hl=$('#hello'),home=page==='home';
+  if(isAdm()||role==='scanner'){const sr=$('#search'),hl=$('#hello'),home=page==='home';
     if(home){sr.value='';const d=new Date(),hr=d.getHours(),g=hr<5?'مساء الخير 🌙':hr<12?'صباح الخير ☀️':hr<17?'نهارك سعيد 🌤️':'مساء الخير 🌙';
       hl.innerHTML='<b>'+g+'</b><span>'+d.toLocaleDateString('ar-IQ',{weekday:'long',day:'numeric',month:'long',year:'numeric',numberingSystem:'latn'})+' · نتمنى لك يوماً مليئاً بالطلبات</span>'}
     sr.style.display=(home||page==='audit')?'none':'';hl.style.display=home?'':'none'}
@@ -1067,7 +1069,7 @@ $('#picFile').addEventListener('change',e=>{
   img.src=src;
 });
 $('#jsonFile').addEventListener('change',async e=>{
-  const file=e.target.files[0];e.target.value='';if(!file||role!=='admin')return;
+  const file=e.target.files[0];e.target.value='';if(!file||!isAdm())return;
   try{
     const s=JSON.parse(await file.text());
     if(!Array.isArray(s.orders)||!s.orders.every(o=>Number.isInteger(o.id)&&Array.isArray(o.items)&&typeof o.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.date)&&typeof o.phone==='string'&&typeof o.name==='string'))throw new Error('الملف ليس نسخة احتياطية من هذه اللوحة.');
@@ -1100,10 +1102,10 @@ async function start(user){
   if(error)return showLogin('تعذر التحقق من الحساب: '+errText(error));
   if(!data){await sb.auth.signOut();return showLogin('هذا الحساب غير مفعّل. اطلب من المدير إضافته إلى جدول الموظفين.')}
   role=data.role;$('#login').hidden=true;document.body.classList.add('in');
-  $('#whoTxt').textContent=(user.email||'')+' - '+(role==='admin'?'مدير':role==='scanner'?'موظف مسح':'موظف');
+  $('#whoTxt').textContent=(user.email||'')+' - '+(role==='admin'?'مدير':role==='manager'?'مدير مساعد':role==='scanner'?'موظف مسح':'موظف');
   if(canData()){
     try{await loadAll()}catch(e){alert('تعذر تحميل البيانات: '+errText(e))}
-    if(role==='admin'){page='home';save()}else if(role==='scanner'){page='home'}else{page='scan';$('#search').style.display='none'}
+    if(isAdm()){page='home';save()}else if(role==='scanner'){page='home'}else{page='scan';$('#search').style.display='none'}
   }else{page='scan';$('#search').style.display='none'}
   go(page);
 }

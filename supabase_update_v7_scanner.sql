@@ -26,3 +26,7 @@ create policy orders_scanner_insert_shiponly on public.orders for insert to auth
 create policy orders_scanner_update_shiponly on public.orders for update to authenticated
   using (public.is_scanner() and (data->>'shipOnly')='true' and status='تم الشراء')
   with check (public.is_scanner() and (data->>'shipOnly')='true' and status='تم الشراء');
+
+-- v11: دور manager (مدير مساعد): كل صلاحيات المدير عدا صفحتي الحسابات وسجل المدراء
+-- (الجداول: policies باسم *_manager، والدالة is_manager()، وتحديث bump_order_sequence / scanner_set_shipments)
+-- لتعيينه:  update staff set role='manager' where user_id='<UID>';
