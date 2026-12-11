@@ -565,28 +565,30 @@ function auditPage(){
 // حاسبة «تسعير الطلب»: سعر الليرة ← دينار بنفس طريقة «إضافة طلب»
 function priceCalc(){
   const ready=num(db.usdTry)&&num(db.usdIqd);
-  const item=ready&&String(PC.tl).trim()?toIqd(PC.tl):0;
-  return{ready,item,total:item+num(PC.ship)};
+  const base=ready&&String(PC.tl).trim()?toIqd(PC.tl):0;   // سعر المنتج محوّلاً من الليرة
+  const ship=num(PC.ship);
+  return{ready,base,ship,price:base+ship};   // السعر النهائي = المنتج + الشحن
 }
+const brkTxt=(base,ship,price)=>base?`المنتج ${money(base)} + الشحن ${money(ship)} = ${money(price)}`:'';
 function priceCard(){
   if(PC.ship===''&&db.fee)PC.ship=String(db.fee);
-  const {ready,item,total}=priceCalc();
+  const {ready,base,ship,price}=priceCalc();
   return `<div class="card">
     <h2>🧮 تسعير الطلب</h2>
-    <p class="note" style="margin-top:0">اكتب سعر المنتج بالليرة فيُحسب لك بالدينار بنفس طريقة «إضافة طلب».</p>
+    <p class="note" style="margin-top:0">اكتب سعر المنتج بالليرة فيُحسب لك بالدينار <b>شاملاً أجور الشحن</b>، بنفس طريقة «إضافة طلب».</p>
     ${ready?'':'<div class="msg bad">حدِّد «سعر الدولار بالليرة» و«سعر الدولار بالدينار» في الإعدادات أولاً.</div>'}
     <div class="grid">
       <label>السعر بالليرة التركية (TL)<input type="number" inputmode="decimal" data-pc="tl" value="${esc(PC.tl)}" placeholder="مثال: 499"></label>
       <label>أجور الشحن (د.ع)<input type="number" inputmode="numeric" data-pc="ship" value="${esc(PC.ship)}" placeholder="${db.fee||0}"></label>
-      <label>سعر المنتج (د.ع)<input type="text" data-pcout="item" value="${item?money(item):''}" readonly style="font-weight:800;background:#f8fafc"></label>
     </div>
-    <div class="stub"><div class="main">الإجمالي (المنتج + الشحن)<b data-pcout="total">${money(total)}</b></div></div>
+    <div class="stub"><div class="main">سعر المنتج (شاملاً الشحن)<b data-pcout="price">${money(price)}</b></div></div>
+    <p class="note" data-pcout="brk" style="margin-bottom:0">${brkTxt(base,ship,price)}</p>
   </div>`;
 }
 function refreshPrice(){
-  const {item,total}=priceCalc();
-  const io=document.querySelector('[data-pcout="item"]');if(io)io.value=item?money(item):'';
-  const to=document.querySelector('[data-pcout="total"]');if(to)to.textContent=money(total);
+  const {base,ship,price}=priceCalc();
+  const pr=document.querySelector('[data-pcout="price"]');if(pr)pr.textContent=money(price);
+  const bk=document.querySelector('[data-pcout="brk"]');if(bk)bk.textContent=brkTxt(base,ship,price);
 }
 function render(){
   try{return render0()}finally{if(RO()&&!SHIPNEW())lockUi()}
