@@ -443,17 +443,20 @@ $('#sites').innerHTML=SITES.map(([n,d,u,c])=>`<a href="${esc(u)}" target="_blank
     let ok=false;try{const u=new URL(v);ok=/^https?:$/.test(u.protocol)}catch(x){}
     box.hidden=true;
     if(!ok){m.textContent='الصق رابطاً صحيحاً يبدأ بـ https://';return}
-    m.textContent='';busy=true;btn.disabled=true;box.hidden=false;box.innerHTML='<div class="ld"><i></i>جارٍ قراءة سعر المنتج… قد يستغرق بضع ثوانٍ</div>';
+    m.textContent='';busy=true;btn.disabled=true;box.hidden=false;box.innerHTML='<div class="ld"><i></i>جارٍ قراءة سعر المنتج…</div>';
+    const setLd=s=>{const e=box.querySelector('.ld');if(e)e.innerHTML='<i></i>'+s};
+    const tmrs=[[10000,'جارٍ فتح صفحة المنتج في المتجر…'],[25000,'هذا المتجر أبطأ قليلاً، ننتظر رده…'],[45000,'ما زلنا نحاول، لحظات من فضلك…']].map(([ms,s])=>setTimeout(()=>setLd(s),ms));
+    const stopTips=()=>tmrs.forEach(clearTimeout);
     const wa=`<a class="wab" href="${WA+encodeURIComponent('مرحباً، أريد تسعير هذا المنتج:\n'+v)}" target="_blank" rel="noopener">اطلب التسعير عبر واتساب</a>`;
     try{
-      const c=new AbortController(),t=setTimeout(()=>c.abort(),55000);
+      const c=new AbortController(),t=setTimeout(()=>c.abort(),90000);
       const r=await fetch(CFG.SUPABASE_URL+'/functions/v1/price-lookup',{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json',apikey:CFG.SUPABASE_ANON_KEY,Authorization:'Bearer '+CFG.SUPABASE_ANON_KEY},body:JSON.stringify({url:v})});
-      clearTimeout(t);const d=await r.json();
+      clearTimeout(t);stopTips();const d=await r.json();
       if(d&&d.iqd){
         box.innerHTML=`${d.title?`<p class="pt">${esc(d.title)}</p>`:''}<div class="pp"><span>سعر المنتج</span><b>${fmt(d.iqd)}<small>د.ع</small></b></div><div class="tl">${fmt(d.tl)} ليرة تركية</div><p class="note">⚠️ هذا سعر المنتج فقط <b>بدون أجور الشحن</b>. تُضاف أجور الشحن عند تأكيد الطلب.</p>${wa.replace('اطلب التسعير عبر واتساب','اطلب هذا المنتج عبر واتساب')}`;
       }else box.innerHTML=`<div class="ld" style="margin-bottom:2px">تعذّر قراءة السعر تلقائياً من هذا الرابط.</div>${wa}`;
-    }catch(x){box.innerHTML=`<div class="ld" style="margin-bottom:2px">تعذّر قراءة السعر الآن، حاول مرة أخرى أو اطلبه عبر واتساب.</div>${wa}`}
-    busy=false;btn.disabled=false});
+    }catch(x){stopTips();box.innerHTML=`<div class="ld" style="margin-bottom:2px">تعذّر قراءة السعر الآن، حاول مرة أخرى أو اطلبه عبر واتساب.</div>${wa}`}
+    stopTips();busy=false;btn.disabled=false});
 })();
 $('#yr').textContent=new Date().getFullYear();
 $('#siteCount').textContent=SITES.length+' متجر';
