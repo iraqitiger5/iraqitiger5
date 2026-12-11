@@ -114,14 +114,18 @@ h2{margin:0 0 4px;font-size:20px;font-weight:700}
 .sh-in .sub{margin:0 auto;color:#c6d1e2;font-size:14px;max-width:30em;line-height:1.7}
 .sh-in .count{display:inline-block;font-size:12.5px;font-weight:600;color:#fff;background:rgba(242,106,15,.9);padding:4px 12px;border-radius:999px}
 .paste{display:flex;gap:8px;max-width:520px;margin:16px auto 0}
-.paste input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.95);color:#0f1b2d;padding:0 14px;font-size:15px}
+.paste .pwrap{position:relative;flex:1;min-width:0;display:flex}
+.paste input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.95);color:#0f1b2d;padding:0 42px 0 14px;font-size:15px}
+.paste .pclr{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:30px;height:30px;padding:0;border:0;border-radius:50%;background:#e4e7ec;color:#475467;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit}
+.paste .pclr:hover{background:#d0d5dd;color:#101828}
+.paste .pclr[hidden]{display:none}
 .paste button{flex:none;height:48px;padding:0 18px;border:0;border-radius:14px;background:var(--o);color:#fff;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit}
 .paste button:hover{filter:brightness(1.08)}
 .pmsg{min-height:20px;margin:8px 0 0;font-size:13px;color:#ffd9bf}
 .steps{list-style:none;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;padding:0}
 .steps li{display:flex;align-items:center;gap:7px;font-size:13px;color:#e4ebf5;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);padding:5px 12px 5px 10px;border-radius:999px}
 .steps li b{width:20px;height:20px;border-radius:50%;background:var(--o);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
-@media(max-width:559px){.sh-in{padding:20px 14px 18px}.paste{flex-direction:column}.paste input{flex:none;width:100%}.paste button{width:100%}.steps li{font-size:12px}}
+@media(max-width:559px){.sh-in{padding:20px 14px 18px}.paste{flex-direction:column}.paste .pwrap{flex:none;width:100%}.paste input{flex:1;width:100%}.paste button[type=submit]{width:100%}.steps li{font-size:12px}}
 .sec-h{display:flex;align-items:baseline;justify-content:space-between;margin:4px 2px 12px}
 .sites{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .sites a{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:16px 6px 13px;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;text-align:center;transition:border-color .15s,transform .15s,box-shadow .15s}
@@ -344,7 +348,10 @@ footer .fbrand{display:flex;align-items:center;gap:8px;color:var(--ink);font-siz
         <h2>تسوق من المواقع التركية</h2>
         <p class="sub">اختر المتجر من الأسفل وانسخ رابط المنتج، ثم الصقه هنا ليظهر لك سعره بالدينار العراقي فوراً.</p>
         <form class="paste" id="pasteForm" novalidate>
-          <input id="pasteLink" type="url" dir="ltr" inputmode="url" autocomplete="off" placeholder="الصق رابط المنتج هنا" aria-label="رابط المنتج">
+          <div class="pwrap">
+            <input id="pasteLink" type="url" dir="ltr" inputmode="url" autocomplete="off" placeholder="الصق رابط المنتج هنا" aria-label="رابط المنتج">
+            <button type="button" id="pasteClear" class="pclr" aria-label="مسح الرابط" title="مسح الرابط" hidden>&times;</button>
+          </div>
           <button type="submit" id="pasteBtn">اعرض السعر</button>
         </form>
         <p class="pmsg" id="pasteMsg" role="status"></p>
@@ -426,6 +433,11 @@ $('#sites').innerHTML=SITES.map(([n,d,u,c])=>`<a href="${esc(u)}" target="_blank
   w.querySelectorAll('img').forEach(im=>{const ok=()=>{if(im.naturalWidth>16)im.parentElement.classList.add('ok')};im.addEventListener('load',ok);im.addEventListener('error',()=>im.remove());if(im.complete&&im.naturalWidth)ok()});
   const WA='https://wa.me/9647746027700?text=',fmt=n=>Number(n).toLocaleString('en-US');
   let busy=false;
+  const lnk=$('#pasteLink'),clr=$('#pasteClear');
+  const syncClr=()=>{clr.hidden=!lnk.value};
+  lnk.addEventListener('input',syncClr);
+  clr.addEventListener('click',()=>{lnk.value='';syncClr();$('#pasteMsg').textContent='';$('#pasteRes').hidden=true;lnk.focus()});
+  syncClr();
   $('#pasteForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
     const v=$('#pasteLink').value.trim(),m=$('#pasteMsg'),box=$('#pasteRes'),btn=$('#pasteBtn');
     let ok=false;try{const u=new URL(v);ok=/^https?:$/.test(u.protocol)}catch(x){}
