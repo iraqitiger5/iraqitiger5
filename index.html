@@ -500,8 +500,17 @@ function itemsTable(d){
 const itemsAt=st=>st==='ملغي'
   ?ORD.flatMap(o=>(o.items||[]).map((it,n)=>({it,n,o})).filter(x=>o.status==='ملغي'||x.it.cancelled))
   :ORD.filter(o=>o.status===st).flatMap(o=>(o.items||[]).map((it,n)=>({it,n,o})).filter(x=>!x.it.cancelled));
+// مجموع كل الطلبات الظاهرة في حالة st (لا طلب واحد) — يعكس الملخّص كل المنتجات المعروضة
+function groupAgg(st){
+  const seen=new Set(),os=[];
+  itemsAt(st).forEach(({o})=>{if(o.status===st&&!seen.has(o.code)){seen.add(o.code);os.push(o);}});
+  const sum=k=>os.reduce((t,o)=>t+num(o[k]),0);
+  return {total:sum('total'),paid:sum('paid'),rest:sum('rest')};
+}
 function orderCard(d){
   const cancelled=d.status==='ملغي',i=ALL.indexOf(d.status),open=!!(OPEN&&OPEN.code===d.code);
+  // عند فتح حالة فيها عدة طلبات، يعرض الملخّص مجموعها كلها بدل هذا الطلب وحده
+  const sm=open&&OPEN.st!=='ملغي'?groupAgg(OPEN.st):d;
   const circle=(st,n)=>{const isX=st==='ملغي',on=open&&OPEN.st===st,cnt=itemsAt(st).length;
     const done=isX?cancelled:(!cancelled&&n<=i),now=isX?cancelled:(!cancelled&&n===i);
     return `<button type="button" class="${done?'done':''} ${now?'now':''}${isX?' cx':''}${on?' on':''}${n<STEPS.length-1?' seg':''}${n<STEPS.length-1&&!cancelled&&n<i?' fill':''}" data-c="${esc(d.code)}" data-f="${esc(st)}" aria-expanded="${on}" title="اعرض كل منتجاتي في حالة «${esc(st)}»"${cnt?'':' disabled'}><i>${isX?'✕':(done&&!now?'✓':n+1)}</i>${esc(st)}<span class="cnt">${cnt?cnt+' منتج':''}</span></button>`};
@@ -512,7 +521,7 @@ function orderCard(d){
       ${open?statusList(OPEN.st):(cancelled?'<div class="msg bad" style="margin-top:0">تم إلغاء هذا الطلب.</div>':'')}
       ${open?'':itemsTable(d)}</div>
     <div class="perf"></div>
-    <div class="stub"><div class="main">الإجمالي<b>${money(d.total)}</b></div><div>المدفوع<b>${money(d.paid)}</b></div><div>المتبقي<b style="color:${num(d.rest)>0?'var(--bad)':'var(--ok)'}">${money(d.rest)}</b></div></div>
+    <div class="stub"><div class="main">الإجمالي<b>${money(sm.total)}</b></div><div>المدفوع<b>${money(sm.paid)}</b></div><div>المتبقي<b style="color:${num(sm.rest)>0?'var(--bad)':'var(--ok)'}">${money(sm.rest)}</b></div></div>
   </article>`;
 }
 function statusList(st){
