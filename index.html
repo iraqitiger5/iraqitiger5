@@ -431,10 +431,10 @@ $('#sites').innerHTML=SITES.map(([n,d,u,c])=>`<a href="${esc(u)}" target="_blank
     let ok=false;try{const u=new URL(v);ok=/^https?:$/.test(u.protocol)}catch(x){}
     box.hidden=true;
     if(!ok){m.textContent='الصق رابطاً صحيحاً يبدأ بـ https://';return}
-    m.textContent='';busy=true;btn.disabled=true;box.hidden=false;box.innerHTML='<div class="ld"><i></i>جارٍ قراءة سعر المنتج…</div>';
+    m.textContent='';busy=true;btn.disabled=true;box.hidden=false;box.innerHTML='<div class="ld"><i></i>جارٍ قراءة سعر المنتج… قد يستغرق بضع ثوانٍ</div>';
     const wa=`<a class="wab" href="${WA+encodeURIComponent('مرحباً، أريد تسعير هذا المنتج:\n'+v)}" target="_blank" rel="noopener">اطلب التسعير عبر واتساب</a>`;
     try{
-      const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);
+      const c=new AbortController(),t=setTimeout(()=>c.abort(),55000);
       const r=await fetch(CFG.SUPABASE_URL+'/functions/v1/price-lookup',{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json',apikey:CFG.SUPABASE_ANON_KEY,Authorization:'Bearer '+CFG.SUPABASE_ANON_KEY},body:JSON.stringify({url:v})});
       clearTimeout(t);const d=await r.json();
       if(d&&d.iqd){
