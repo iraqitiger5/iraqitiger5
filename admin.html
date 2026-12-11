@@ -193,9 +193,10 @@ body:not(.in) .wrap,body:not(.in) #search,body:not(.in) .who{display:none}
 const CFG=window.FAWRAN_CONFIG||{};
 const STATUS=['تم الشراء','في الطريق','وصل العراق','تم التسليم','ملغي'];
 const GOV=['بغداد','البصرة','نينوى','أربيل','كركوك','السليمانية','دهوك','النجف','كربلاء','بابل','الأنبار','ديالى','صلاح الدين','واسط','القادسية','ميسان','ذي قار','المثنى','حلبجة'];
-const PAGES={home:'الرئيسية',requests:'طلبات الزبائن',orders:'الطلبات',add:'+ إضافة طلب',customers:'الزبائن',accounts:'الحسابات',expenses:'المصاريف',audit:'سجل المدراء',scan:'استلام في تركيا',receive:'استلام في العراق',settings:'الإعدادات'};
+const PAGES={home:'الرئيسية',requests:'طلبات الزبائن',orders:'الطلبات',add:'+ إضافة طلب',priceit:'تسعير الطلب',customers:'الزبائن',accounts:'الحسابات',expenses:'المصاريف',audit:'سجل المدراء',scan:'استلام في تركيا',receive:'استلام في العراق',settings:'الإعدادات'};
 const DEFAULTS={fee:10000,usdTry:0,usdIqd:0,costTry:0,costIqd:0,costShip:0,capAhmet:0,capHasan:0};
 let db={orders:[],customers:[],shipments:[],nextPkg:1,...DEFAULTS};
+let PC={tl:'',ship:''};   // حالة حاسبة «تسعير الطلب»
 let requests=[],role=null,sb=null,dirtyDraft=false;
 addEventListener('beforeunload',e=>{if(dirtyDraft&&typeof draft!=='undefined'&&draft){e.preventDefault();e.returnValue=''}});
 const snap=new Map();let snapC=new Map(),snapS='';
@@ -378,7 +379,7 @@ async function loadAll(){
   await loadRequests();
 }
 let busyPoll=false,shipChanged=false;
-const editing=()=>page==='add'||page==='settings'||page==='expenses'||!!MODES[page]||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
+const editing=()=>page==='add'||page==='priceit'||page==='settings'||page==='expenses'||!!MODES[page]||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
 async function poll(){
   if(!canData()||pending||busyPoll||document.hidden)return;
   busyPoll=true;
@@ -561,6 +562,32 @@ function auditPage(){
   <p class="note" style="margin:8px 0 0">يُسجَّل تلقائياً من قاعدة البيانات: من أضاف أو عدّل أو حذف أي طلب أو زبون، ولا يمكن تعديل السجل أو حذفه من الموقع.</p></div>
   <div class="card" id="auditRes">${auditResHtml()}</div>`;
 }
+// حاسبة «تسعير الطلب»: سعر الليرة ← دينار بنفس طريقة «إضافة طلب»
+function priceCalc(){
+  const ready=num(db.usdTry)&&num(db.usdIqd);
+  const item=ready&&String(PC.tl).trim()?toIqd(PC.tl):0;
+  return{ready,item,total:item+num(PC.ship)};
+}
+function priceCard(){
+  if(PC.ship===''&&db.fee)PC.ship=String(db.fee);
+  const {ready,item,total}=priceCalc();
+  return `<div class="card">
+    <h2>🧮 تسعير الطلب</h2>
+    <p class="note" style="margin-top:0">اكتب سعر المنتج بالليرة فيُحسب لك بالدينار بنفس طريقة «إضافة طلب».</p>
+    ${ready?'':'<div class="msg bad">حدِّد «سعر الدولار بالليرة» و«سعر الدولار بالدينار» في الإعدادات أولاً.</div>'}
+    <div class="grid">
+      <label>السعر بالليرة التركية (TL)<input type="number" inputmode="decimal" data-pc="tl" value="${esc(PC.tl)}" placeholder="مثال: 499"></label>
+      <label>أجور الشحن (د.ع)<input type="number" inputmode="numeric" data-pc="ship" value="${esc(PC.ship)}" placeholder="${db.fee||0}"></label>
+      <label>سعر المنتج (د.ع)<input type="text" data-pcout="item" value="${item?money(item):''}" readonly style="font-weight:800;background:#f8fafc"></label>
+    </div>
+    <div class="stub"><div class="main">الإجمالي (المنتج + الشحن)<b data-pcout="total">${money(total)}</b></div></div>
+  </div>`;
+}
+function refreshPrice(){
+  const {item,total}=priceCalc();
+  const io=document.querySelector('[data-pcout="item"]');if(io)io.value=item?money(item):'';
+  const to=document.querySelector('[data-pcout="total"]');if(to)to.textContent=money(total);
+}
 function render(){
   try{return render0()}finally{if(RO()&&!SHIPNEW())lockUi()}
 }
@@ -581,6 +608,7 @@ function render0(){
   const all=live.map(totals),add=k=>all.reduce((s,t)=>s+t[k],0);
   if(page==='audit'){m.innerHTML=auditPage();return}
   if(page==='add'){m.innerHTML=form();refresh();return}
+  if(page==='priceit'){m.innerHTML=priceCard();return}
   if(page==='requests'){m.innerHTML=requestsPage();return}
   if(rcvMode()){m.innerHTML=rcvPage();const sb3=$('#scanBox');if(sb3)sb3.focus();return}
   if(pkgMode()){m.innerHTML=pkgScanPage();const sb2=$('#scanBox')||$('#startPkg');if(sb2)sb2.focus();return}
@@ -1030,6 +1058,7 @@ document.addEventListener('click',e=>{
 function edit(e){
   const el=e.target,d=el.dataset;
   if(d.aq!==undefined){audit.q=el.value;clearTimeout(audit.timer);audit.timer=setTimeout(()=>loadAudit(true),350);return}
+  if(d.pc!==undefined){PC[d.pc]=el.value;refreshPrice();return}
   if(el.id==='search'){if(page==='add'&&el.value)page='orders';render()}
   else if(d.cf!==undefined){if(custForm)custForm[d.cf]=el.value}
   else if(d.f){dirtyDraft=true;draft[d.f]=el.value;refresh();if(d.f==='name')suggest()}
