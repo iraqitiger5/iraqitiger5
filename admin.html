@@ -319,7 +319,7 @@ async function syncAll(){
   if(role==='scanner'){   // موظف المسح: تغيير الحالة وربط الشحنة وفتح/إغلاق الشحنات فقط (عبر دوال محدودة في قاعدة البيانات)
     const ch=db.orders.filter(o=>o.id).map(o=>({o,row:orderToRow(o)})).filter(x=>snap.get(x.o.id)!==JSON.stringify(x.row));
     for(const x of ch){
-      const {error}=await sb.rpc('scanner_update_order',{p_id:x.o.id,p_status:x.row.status,p_pkg:x.row.data.pkg==null?null:x.row.data.pkg,p_sdates:x.row.data.sdates||null});
+      const {error}=await sb.rpc('scanner_update_order',{p_id:x.o.id,p_status:x.row.status,p_pkg:x.row.data.pkg==null?null:x.row.data.pkg,p_sdates:x.row.data.sdates||null,p_recv:(x.o.items||[]).map(it=>!!it.received)});
       if(error)throw error;snap.set(x.o.id,JSON.stringify(x.row));
     }
     const sj=JSON.stringify(settingsData());
