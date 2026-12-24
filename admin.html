@@ -500,8 +500,8 @@ function expListHtml(){
   ${list.length?table(['التاريخ','الملاحظات','أضافها','المبلغ',...(ro?[]:[''])],rows):'<p class="note">لا توجد مصاريف في هذه الفترة.</p>'}`;
 }
 function capSumsHtml(){
-  const prof=add0('total')-add0('ship')-db.orders.filter(o=>o.status!=='ملغي').reduce((t,o)=>t+costOf(o),0),cap=num(db.capAhmet)+num(db.capHasan),spent=exp.rows.reduce((t,r)=>t+num(r.amount),0);
-  return sum('رأس مال الشركة',money(cap))+sum('مقدار الربح',money(prof))+sum('مجموع المصاريف',money(spent),'red')+sum('القاصة',money(cap+prof-spent),'main')+(exp.loaded?'':'<span class="note">(المصاريف قيد التحميل...)</span>');
+  const prof=add0('total')-add0('ship')-db.orders.filter(o=>o.status!=='ملغي').reduce((t,o)=>t+costOf(o),0),shipTot=add0('ship'),cap=num(db.capAhmet)+num(db.capHasan),spent=exp.rows.reduce((t,r)=>t+num(r.amount),0);
+  return sum('رأس مال الشركة',money(cap))+sum('مقدار الربح شامل الشحن',money(prof+shipTot))+sum('مجموع المصاريف',money(spent),'red')+sum('القاصة',money(cap+prof+shipTot-spent),'main')+(exp.loaded?'':'<span class="note">(المصاريف قيد التحميل...)</span>');
 }
 function paintExp(){const cs=$('#capSums');if(cs)cs.innerHTML=capSumsHtml();const el=$('#expList');if(el)el.innerHTML=expListHtml();document.querySelectorAll('[data-expview]').forEach(b=>b.classList.toggle('on',b.dataset.expview===exp.view));const mi=$('#expMonth');if(mi)mi.style.display=exp.view==='pick'?'':'none'}
 function expensesCard(){
@@ -617,7 +617,7 @@ function render0(){
   if(MODES[page]){m.innerHTML=scanPage();refreshScan();$('#scanBox').focus();return}
   let h=page==='orders'?`<div class="pagehead"><h1>${PAGES[page]}${statusFilter?' - '+statusFilter:''}</h1><div id="searchSlot"></div></div>`:`<h1>${PAGES[page]}</h1>`;
   if(page==='home')h+=homePage();
-  if(page==='accounts')h+=`<div class="card sums">${sum('عدد الطلبات',live.length)}${sum('الإجمالي',money(add('total')),'main')}${sum('المدفوع',money(add('paid')))}${sum('المتبقي',money(add('rest')),'red')}${page==='accounts'?sum('مقدار الشحن الاجمالي',money(add('ship')))+sum('التكلفة علي',money(live.reduce((s,o)=>s+costOf(o),0)))+sum('مقدار الربح',money(add('total')-add('ship')-live.reduce((s,o)=>s+costOf(o),0)),'main'):''}</div>${page==='accounts'&&!costReady()?'<p class="note red">أدخل «أسعاري أنا» في الإعدادات حتى تُحسب التكلفة والربح.</p>':''}${page==='accounts'&&live.some(o=>noTry(o))?'<p class="note">تنبيه: بعض المنتجات بلا سعر بالليرة التركية، لذلك لا تدخل في التكلفة.</p>':''}`;
+  if(page==='accounts')h+=`<div class="card sums">${sum('عدد الطلبات',live.length)}${sum('الإجمالي',money(add('total')),'main')}${sum('المدفوع',money(add('paid')))}${sum('المتبقي',money(add('rest')),'red')}${page==='accounts'?sum('مقدار الشحن الاجمالي',money(add('ship')))+sum('التكلفة علي',money(live.reduce((s,o)=>s+costOf(o),0)))+sum('مقدار الربح',money(add('total')-add('ship')-live.reduce((s,o)=>s+costOf(o),0)),'main')+sum('مقدار الربح شامل الشحن',money(add('ship')+(add('total')-add('ship')-live.reduce((s,o)=>s+costOf(o),0))),'main'):''}</div>${page==='accounts'&&!costReady()?'<p class="note red">أدخل «أسعاري أنا» في الإعدادات حتى تُحسب التكلفة والربح.</p>':''}${page==='accounts'&&live.some(o=>noTry(o))?'<p class="note">تنبيه: بعض المنتجات بلا سعر بالليرة التركية، لذلك لا تدخل في التكلفة.</p>':''}`;
   if(page==='orders'){
     const rows=list.map(orderRowFn);
     if(page==='orders'){
