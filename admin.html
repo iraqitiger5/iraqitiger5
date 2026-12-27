@@ -143,6 +143,9 @@ body{background:#fff}body>*{display:none!important}body>#labels{display:block!im
 .label .meta .mrow{display:flex;justify-content:space-between;font-size:11.2pt;font-weight:700}
 .label .meta .tot{display:flex;justify-content:space-between;align-items:center;background:#000;color:#fff;border-radius:1.72mm;padding:1.29mm 3.43mm;margin-top:1.14mm;font-weight:900;font-size:14.0pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .label .meta .tot b{font-size:18.2pt}
+.label .meta .tot.sub{background:#fff;color:#000;border:0.4mm solid #000;font-size:12.6pt;margin-top:0.8mm}
+.label .meta .tot.sub b{font-size:15.4pt}
+.label .meta .tot.sub.rest{border-width:0.7mm}
 .report{color:#000;font-size:15.4pt;padding:0 1.43mm}
 .report h3{margin:0 0 2.86mm}.report .total{font-size:19.6pt;font-weight:700;margin-top:5.72mm}
 .report th,.report td{border:1px solid #000;padding:2.86mm}.report tr{break-inside:avoid}
@@ -940,11 +943,14 @@ async function printLabels(o){
   // تاريخ الشحن = يوم تحويل الطلب إلى «في الطريق» (وإن لم يُسجَّل: تاريخ إغلاق شحنته، ثم تاريخ اليوم)
   const pk=db.shipments.find(x=>inPkg(o,x.id)),sentDate=(o.sdates&&o.sdates['في الطريق'])||(pk&&pk.closedDate)||today();
   const head=first=>(first?`<div class="hd"><span class="en" dir="ltr">FAWRAN IRAQ</span><span class="ar">فوراً العراق</span></div>`:'')+(first?`<div class="cd">${barcode(code(o))}</div><div class="to"><div class="nm">${esc(o.name)}</div><div class="ph" dir="ltr">${esc(fmtPhone(o.phone))}</div><div class="ad">${esc(o.gov)} - ${esc(o.address)}</div></div>`:`<div class="cont">${esc(o.name)}</div>`);
-  const foot=(last,n=0,N=1)=>`<div class="meta"><div class="mrow"><span>${n===0?`<bdi dir="ltr">${esc(sentDate)}</bdi>`:''}</span><span>${N>1?`ملصق ${n+1}/${N}`:''}</span></div><div class="tot">${last?`<span>الإجمالي</span><b>${money(totals(o).total)}</b>`:'<span>يتبع…</span><span></span>'}</div></div>`;
+  // دفعة جزئية: الزبون دفع مبلغاً وبقي باقٍ يُستلم عند التسليم → يظهر في الملصق
+  const _t=totals(o),partial=_t.paid>0&&_t.rest>0;
+  const subRows=partial?`<div class="tot sub"><span>الواصل</span><b>${money(_t.paid)}</b></div><div class="tot sub rest"><span>المتبقي (يُستلم)</span><b>${money(_t.rest)}</b></div>`:'';
+  const foot=(last,n=0,N=1,reserve=false)=>`<div class="meta"><div class="mrow"><span>${n===0?`<bdi dir="ltr">${esc(sentDate)}</bdi>`:''}</span><span>${N>1?`ملصق ${n+1}/${N}`:''}</span></div><div class="tot">${last?`<span>الإجمالي</span><b>${money(_t.total)}</b>`:'<span>يتبع…</span><span></span>'}</div>${(last||reserve)?subRows:''}</div>`;
   const box=$('#labels');
   // نقيس في الصفحة: ندخل المنتجات في الورقة الأولى (مع الباركود) حتى تمتلئ، والباقي في ورقة ثانية بلا باركود
   box.style.cssText='display:block;position:absolute;left:-9999px;top:0;visibility:hidden';
-  const mk=first=>{const d=document.createElement('div');d.className='label';d.innerHTML=head(first)+'<div class="item"><div class="cap">المنتجات</div></div>'+foot(false);box.appendChild(d);return d};
+  const mk=first=>{const d=document.createElement('div');d.className='label';d.innerHTML=head(first)+'<div class="item"><div class="cap">المنتجات</div></div>'+foot(false,0,1,true);box.appendChild(d);return d};
   box.innerHTML='';
   let cur=mk(true),it=cur.querySelector('.item'),pages=[cur];
   lines.forEach(l=>{
