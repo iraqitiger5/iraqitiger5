@@ -421,7 +421,7 @@ function pkgTable(noActions=false){
 }
 const daysSince=d=>{const a=new Date(String(d||'').slice(0,10)+'T00:00:00'),b=new Date(today()+'T00:00:00');return isNaN(a)?0:Math.round((b-a)/864e5)};
 const isLate=o=>o.status==='تم الشراء'&&daysSince(o.date)>7;
-function orderRowFn(o){const t=totals(o);return`<tr class="orow${isLate(o)?' late':''}"${isLate(o)?' title="مرّت أكثر من 7 أيام على الشراء ولم يُشحن بعد"':''}><td class="c-chk"><input type="checkbox" data-chk="${o.id}" ${checked.has(o.id)?'checked':''} aria-label="تحديد" style="width:auto;margin:0"></td><td class="c-code"><b dir="ltr">${code(o)}</b>${o.shipOnly?'<span class="tag">شحن فقط</span>':''}${pkgOf(o)?'<span class="tag pk">📦 '+esc(pkgOf(o).name)+'</span>':''}</td><td class="c-cust"><b>${esc(o.name)}</b></td><td>${esc(o.gov)}</td><td class="c-n">${o.items.length}</td><td class="c-tot">${money(t.total)}</td><td class="c-date" dir="ltr">${esc(o.date)}</td><td><select class="stsel" data-st="${esc(o.status)}" data-status="${o.id}">${opts(STATUS,o.status)}</select></td><td class="c-act"><button class="ib" data-edit="${o.id}" ${lock(o)} title="تعديل الطلب" aria-label="تعديل الطلب">✏️</button><button class="ib" data-print="${o.id}" ${lock(o)} title="ملصق الطلب" aria-label="ملصق الطلب">🏷️</button><button class="ib" data-view="${o.id}" title="تفاصيل المنتجات" aria-label="تفاصيل المنتجات">👁</button><button class="ib del" data-del="${o.id}" ${lock(o)} title="حذف الطلب" aria-label="حذف الطلب">🗑</button></td></tr>`}
+function orderRowFn(o){const t=totals(o);return`<tr class="orow${isLate(o)?' late':''}"${isLate(o)?' title="مرّت أكثر من 7 أيام على الشراء ولم يُشحن بعد"':''}><td class="c-chk"><input type="checkbox" data-chk="${o.id}" ${checked.has(o.id)?'checked':''} aria-label="تحديد" style="width:auto;margin:0"></td><td class="c-code"><b dir="ltr">${code(o)}</b>${o.shipOnly?'<span class="tag">شحن فقط</span>':''}${pkgOf(o)?'<span class="tag pk">📦 '+esc(pkgOf(o).name)+'</span>':''}</td><td class="c-cust"><b>${esc(o.name)}</b></td><td>${esc(o.gov)}</td><td class="c-n">${o.items.length}</td><td class="c-tot">${money(t.total)}</td><td class="c-date" dir="ltr">${esc(o.date)}</td><td><select class="stsel" data-st="${esc(o.status)}" data-status="${o.id}">${opts(STATUS,o.status)}</select></td><td class="c-act"><button class="ib" data-edit="${o.id}" ${lock(o)} title="تعديل الطلب" aria-label="تعديل الطلب">✏️</button><button class="ib" data-print="${o.id}" ${canPrint(o)?'title="ملصق الطلب"':'disabled title="الطباعة متاحة حتى وصول العراق"'} aria-label="ملصق الطلب">🏷️</button><button class="ib" data-view="${o.id}" title="تفاصيل المنتجات" aria-label="تفاصيل المنتجات">👁</button><button class="ib del" data-del="${o.id}" ${lock(o)} title="حذف الطلب" aria-label="حذف الطلب">🗑</button></td></tr>`}
 
 const orderCode=id=>id-1000>=1&&id-1000<=9999?String(id-1000).padStart(4,'0'):String(id);
 const orderKey=t=>{t=String(t||'').trim().toUpperCase();let m=t.match(/^FR-\d{4}-(\d{1,12})$/);if(m)return Number(m[1]);if(/^\d{1,9}$/.test(t))return Number(t)+1000;return null};
@@ -460,6 +460,7 @@ async function deleteOrder(o){
 
 const locked=o=>o.status!==STATUS[0];
 const lock=o=>locked(o)?'disabled title="مقفل: الطلب لم يعد في حالة تم الشراء"':'';
+const canPrint=o=>['تم الشراء','في الطريق','وصل العراق'].includes(o.status);  // الطباعة متاحة حتى وصول العراق
 function go(p){if(p!=='add')dirtyDraft=false;page=p;if(p==='add'&&!draft)draft=blank();if(p==='audit')loadAudit(true);render()}
 function renderNav(){
   document.title=(pendingCount()?'('+pendingCount()+') ':'')+'Fawran Iraq - لوحة الإدارة';
@@ -1025,7 +1026,7 @@ document.addEventListener('click',e=>{
   else if(d.go){if(d.opens==='nav')navOpen=(page==='orders'&&!statusFilter)?!navOpen:true;if(d.opens==='add')addOpen=(page==='add'&&!(draft&&draft.shipOnly))?!addOpen:true;if(d.go==='orders')statusFilter='';if(d.go==='add'&&(draft?.id||draft?.shipOnly))draft=null;go(d.go)}
   else if(d.edit){const o=find(d.edit);if(!o||locked(o))return;editOrder(o)}
   else if(d.send)whatsapp(find(d.send));
-  else if(d.print){if(!locked(find(d.print)))printLabels(find(d.print))}
+  else if(d.print){const po=find(d.print);if(po&&canPrint(po))printLabels(po)}
   else if(d.logout!==undefined)logout();
   else if(d.reqconv)convertRequest(d.reqconv);
   else if(d.reqrej)rejectRequest(d.reqrej);
